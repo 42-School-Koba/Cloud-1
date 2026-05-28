@@ -17,7 +17,7 @@
 [README in English](README.md)
 
 `Cloud-1` es un proyecto de la `escuala 42` centrado en el despliegue automatizado
-de un stack WordPress en un servidor en la nube. La infraestructura se provisiona con `Ansible`,
+de un stack `WordPress` en un servidor en la nube. La infraestructura se provisiona con `Ansible`,
 un contenedor por proceso, y `Caddy` como proxy inverso.
 
 - `Caddy` para terminacion `HTTPS` y routing
