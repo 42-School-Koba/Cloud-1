@@ -1,4 +1,4 @@
-# Cloud-1 — Notas del proyecto
+# Notas
 
 ## Qué es el proyecto
 
