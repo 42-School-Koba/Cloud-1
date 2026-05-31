@@ -14,7 +14,7 @@
 
 # Cloud-1
 
-[README en Espanol](README_es.md)
+[README en Español](README_es.md)
 
 `Cloud-1` is a `42 school` project focused on automated deployment of a `WordPress` stack
 on a remote cloud server. The infrastructure is fully provisioned with `Ansible`, one container
