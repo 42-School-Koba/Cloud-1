@@ -3,7 +3,7 @@
 #  Cloud-1 deploy
 #
 #  Runs on YOUR machine (the Ansible control node), not on the server:
-#    1. Uses the system Ansible (core >= 2.15) or installs it in .venv
+#    1. Uses the system Ansible (core >= 2.15) or installs it in .venv (uv/pip)
 #    2. Asks for the server (IP + domain) if the inventory has none
 #    3. Asks for the secrets, writes ansible/vault/secrets.yml and encrypts it
 #    4. Runs the playbook: SSH -> install Docker, firewall, stack...
@@ -64,12 +64,20 @@ setup_ansible() {
 	else
 		[ -n "$sys" ] && warn "System Ansible is too old ($("$sys" --version | head -1)), using .venv"
 		if [ ! -x "$VENV/bin/ansible-playbook" ]; then
-			info "Installing Ansible in $VENV"
-			command -v python3 >/dev/null || die "python3 not found"
-			python3 -m venv "$VENV" 2>/dev/null \
-				|| die "python3-venv missing: sudo apt install python3-venv (or install ansible >= 2.$MIN_MINOR)"
-			"$VENV/bin/pip" install --quiet --upgrade pip
-			"$VENV/bin/pip" install --quiet "ansible-core>=2.16,<2.22"
+			rm -rf "$VENV"    # leftover of a failed install
+			if command -v uv >/dev/null; then
+				# uv does not need python3-venv (and can fetch Python itself)
+				info "Installing Ansible in $VENV (uv)"
+				uv venv --quiet "$VENV"
+				uv pip install --quiet --python "$VENV/bin/python" "ansible-core>=2.16,<2.22"
+			else
+				info "Installing Ansible in $VENV (venv + pip)"
+				command -v python3 >/dev/null || die "python3 not found"
+				python3 -m venv "$VENV" 2>/dev/null || { rm -rf "$VENV"; die \
+					"python3-venv missing: install uv, python3-venv or ansible >= 2.$MIN_MINOR"; }
+				"$VENV/bin/pip" install --quiet --upgrade pip
+				"$VENV/bin/pip" install --quiet "ansible-core>=2.16,<2.22"
+			fi
 		fi
 		export PATH="$VENV/bin:$PATH"
 	fi

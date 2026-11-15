@@ -9,8 +9,8 @@
 Se ejecuta en tu máquina (nodo de control de Ansible), no en el servidor:
 
 1. Usa el Ansible del sistema si existe y es `ansible-core >= 2.15` (p. ej. en 42).
-   Si no, lo instala en un virtualenv local (`.venv/`) sin sudo: solo necesita
-   `python3` y `python3-venv`. La colección `community.general` se instala en
+   Si no, lo instala en un virtualenv local (`.venv/`) sin sudo: con `uv` si
+   existe (no necesita `python3-venv`), si no con `python3 -m venv` + `pip`. La colección `community.general` se instala en
    `~/.ansible/collections` si falta.
 2. Si el inventario no tiene servidores, pide IP, subdominio y usuario SSH.
 3. Si no existe `ansible/vault/secrets.yml`, pide los secretos (las contraseñas
