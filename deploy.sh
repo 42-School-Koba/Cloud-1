@@ -13,7 +13,13 @@
 #    ./deploy.sh --add-host           add a server to the inventory, then deploy
 #    ./deploy.sh --new-secrets        recreate the secrets file, then deploy
 #    ./deploy.sh --edit-secrets       edit the encrypted secrets and exit
+#    ./deploy.sh --list               list the servers in the inventory
+#    ./deploy.sh --remove-host        remove one or all servers (and their keys)
+#    ./deploy.sh --reset              remove all servers, keys and secrets
 #    ./deploy.sh --limit server2      any other option goes to ansible-playbook
+#
+#  Removing a server only touches local files: delete the machine itself
+#  in your cloud provider.
 # =============================================================================
 
 set -euo pipefail
@@ -31,13 +37,16 @@ warn()  { printf "${YELLOW}==>${NC} %s\n" "$*"; }
 die()   { printf "${RED}Error:${NC} %s\n" "$*" >&2; exit 1; }
 
 # ---------------------------------------------------------------- arguments
-ADD_HOST=0; NEW_SECRETS=0; EDIT_SECRETS=0; PLAYBOOK_ARGS=()
+ADD_HOST=0; NEW_SECRETS=0; EDIT_SECRETS=0; ACTION=""; PLAYBOOK_ARGS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--add-host)     ADD_HOST=1 ;;
 		--new-secrets)  NEW_SECRETS=1 ;;
 		--edit-secrets) EDIT_SECRETS=1 ;;
-		-h|--help)      sed -n '2,19p' "$0" | sed 's/^#  \{0,1\}//'; exit 0 ;;
+		--list)         ACTION=list ;;
+		--remove-host)  ACTION=remove ;;
+		--reset)        ACTION=reset ;;
+		-h|--help)      sed -n '3,/^# =====/p' "$0" | sed '$d; s/^# \{0,2\}//'; exit 0 ;;
 		*)              PLAYBOOK_ARGS+=("$1") ;;
 	esac
 	shift
@@ -211,8 +220,11 @@ add_host() {
 	[ "$user" != "root" ] && line="$line ansible_user=$user"
 	[ -n "$key" ] && line="$line ansible_ssh_private_key_file=$key"
 
-	# Append the new host to [cloud1]
-	sed -i "/^\[cloud1\]/a $line" "$INVENTORY"
+	# Append the new host after the last one of [cloud1] (or after the header)
+	local at
+	at="$(awk '/^\[/ { in_g = ($0 == "[cloud1]"); if (in_g) last = NR; next }
+		in_g && /^server[0-9]+ / { last = NR } END { print last }' "$INVENTORY")"
+	sed -i "${at}a $line" "$INVENTORY"
 	info "Added: $line"
 
 	# Quick SSH check (only a warning: the server may still be booting)
@@ -223,6 +235,70 @@ add_host() {
 	else
 		warn "Cannot SSH to $user@$ip yet (still booting? wrong user/key?)"
 	fi
+}
+
+# Host lines of the [cloud1] group
+list_hosts() {
+	sed -n '/^\[cloud1\]/,/^\[/p' "$INVENTORY" | grep -E '^server[0-9]+ ' || true
+}
+
+# "server1  cloud1.example.com  (key: keys/server1.pem)"
+show_hosts() {
+	local i=0 line
+	while IFS= read -r line; do
+		i=$((i + 1))
+		printf "  %d) %s\n" "$i" "$(awk '{
+			name=$1; host=""; key=""
+			for (f = 2; f <= NF; f++) {
+				if ($f ~ /^ansible_host=/) host = substr($f, 14)
+				if ($f ~ /^ansible_ssh_private_key_file=/) key = "  (key: " substr($f, 30) ")"
+			}
+			printf "%-9s %s%s", name, host, key
+		}' <<< "$line")"
+	done < <(list_hosts)
+	[ "$i" -gt 0 ] || echo "  (no servers)"
+}
+
+delete_host() {
+	sed -i "/^$1 /d" "$INVENTORY"
+	rm -f "$ANSIBLE_DIR/keys/$1.pem"
+	info "Removed $1"
+}
+
+remove_hosts() {
+	local choice names=() hosts=()
+	mapfile -t hosts < <(list_hosts | awk '{print $1}')
+	[ "${#hosts[@]}" -gt 0 ] || { info "No servers in the inventory"; return; }
+	info "Servers:"
+	show_hosts
+	while true; do
+		rd -p "  Remove which? (number, name, all; empty = cancel): " choice
+		choice="${choice//[[:space:]]/}"
+		[ -z "$choice" ] && { info "Nothing removed"; return; }
+		if [ "$choice" = "all" ]; then
+			names=("${hosts[@]}"); break
+		elif [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#hosts[@]}" ]; then
+			names=("${hosts[$((choice - 1))]}"); break
+		elif printf '%s\n' "${hosts[@]}" | grep -qx -- "$choice"; then
+			names=("$choice"); break
+		fi
+		bad "no server '$choice'"
+	done
+	for choice in "${names[@]}"; do delete_host "$choice"; done
+	echo "  Remember to delete the machine(s) in your cloud provider."
+}
+
+reset_all() {
+	local ok
+	warn "This removes every server from the inventory, ansible/keys/ and the secrets."
+	rd -p "  Are you sure? [y/N]: " ok
+	[[ "$ok" =~ ^[yYsS]$ ]] || { info "Nothing removed"; return; }
+	local name
+	for name in $(list_hosts | awk '{print $1}'); do delete_host "$name"; done
+	rm -rf "$ANSIBLE_DIR/keys"
+	rm -f "$SECRETS"
+	info "Secrets removed"
+	echo "  Remember to delete the machine(s) in your cloud provider."
 }
 
 # -------------------------------------------------------------- 3. Secrets
@@ -357,6 +433,12 @@ with open(sys.argv[1], "w") as f:
 }
 
 # ----------------------------------------------------------------- main
+case "$ACTION" in
+	list)   info "Servers:"; show_hosts; exit 0 ;;
+	remove) remove_hosts; exit 0 ;;
+	reset)  reset_all; exit 0 ;;
+esac
+
 setup_ansible
 cd "$ANSIBLE_DIR"
 
@@ -375,7 +457,10 @@ else
 	ask_vault_password 0
 fi
 
-ls ~/.ssh/id_* >/dev/null 2>&1 || warn "No SSH key in ~/.ssh: create one with ssh-keygen -t ed25519"
+# Hosts without their own .pem use ~/.ssh
+if list_hosts | grep -vq 'ansible_ssh_private_key_file=' && ! ls ~/.ssh/id_* >/dev/null 2>&1; then
+	warn "No SSH key in ~/.ssh: create one with ssh-keygen -t ed25519"
+fi
 
 echo
 info "Deploying to: $(sed -n '/^\[cloud1\]/,/^\[/p' "$INVENTORY" | grep -oE '^server[0-9]+' | xargs)"

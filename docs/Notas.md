@@ -26,6 +26,9 @@ Se ejecuta en tu máquina (nodo de control de Ansible), no en el servidor:
 | `./deploy.sh --add-host` | añade un servidor y despliega |
 | `./deploy.sh --new-secrets` | vuelve a pedir los secretos |
 | `./deploy.sh --edit-secrets` | edita los secretos cifrados |
+| `./deploy.sh --list` | lista los servidores del inventario |
+| `./deploy.sh --remove-host` | quita uno (número o nombre) o todos (`all`), con sus claves |
+| `./deploy.sh --reset` | quita servidores, claves y secretos (como recién clonado) |
 | `./deploy.sh --limit server2` | cualquier otra opción va a `ansible-playbook` |
 | `./deploy.sh --check --diff` | simulación sin cambios |
 
