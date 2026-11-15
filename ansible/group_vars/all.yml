@@ -15,8 +15,9 @@ site_url: "https://{{ site_address }}"
 # Email used by Let's Encrypt (expiry notices). Optional.
 acme_email: "{{ vault_acme_email | default('') }}"
 
-# Swap file (helps small 1-2 GB instances). 0 disables it.
-swap_size_mb: 2048
+# Swap file, only created on servers with less than 2 GB of RAM.
+# 0 disables it.
+swap_size_mb: 1024
 
 # Firewall: only these TCP ports are reachable from the internet
 firewall_allowed_ports:

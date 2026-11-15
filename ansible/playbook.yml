@@ -8,12 +8,23 @@
 - name: Deploy Cloud-1
   hosts: cloud1
   become: true
-  gather_facts: true
+  gather_facts: false
 
   vars_files:
     - vault/secrets.yml
 
   pre_tasks:
+    # Raw SSH (no Python needed): install Python if the image lacks it
+    - name: Ensure Python is installed
+      ansible.builtin.raw: >-
+        test -e /usr/bin/python3 ||
+        (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3)
+      register: cloud1_python
+      changed_when: "'Setting up' in cloud1_python.stdout"
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
     - name: Check supported OS
       ansible.builtin.assert:
         that:

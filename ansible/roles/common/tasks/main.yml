@@ -25,7 +25,10 @@
   changed_when: false
 
 - name: Create swap file
-  when: swap_size_mb | int > 0 and common_swap_status.stdout | length == 0
+  when:
+    - swap_size_mb | int > 0
+    - ansible_memtotal_mb < 1900
+    - common_swap_status.stdout | length == 0
   block:
     - name: Allocate swap file
       ansible.builtin.command: "fallocate -l {{ swap_size_mb }}M /swapfile"

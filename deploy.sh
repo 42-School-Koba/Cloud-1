@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  Cloud-1 deploy
+#
+#  Runs on YOUR machine (the Ansible control node), not on the server:
+#    1. Installs Ansible in a local virtualenv (.venv)
+#    2. Asks for the server (IP + domain) if the inventory has none
+#    3. Asks for the secrets, writes ansible/vault/secrets.yml and encrypts it
+#    4. Runs the playbook: SSH -> install Docker, firewall, stack...
+#
+#  Usage:
+#    ./deploy.sh                      deploy to every server in the inventory
+#    ./deploy.sh --add-host           add a server to the inventory, then deploy
+#    ./deploy.sh --new-secrets        recreate the secrets file, then deploy
+#    ./deploy.sh --edit-secrets       edit the encrypted secrets and exit
+#    ./deploy.sh --limit server2      any other option goes to ansible-playbook
+# =============================================================================
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ANSIBLE_DIR="$ROOT/ansible"
+VENV="$ROOT/.venv"
+INVENTORY="$ANSIBLE_DIR/inventory.ini"
+SECRETS="$ANSIBLE_DIR/vault/secrets.yml"
+PLACEHOLDER_IP="203.0.113."
+
+GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; NC='\033[0m'
+info()  { printf "${GREEN}==>${NC} %s\n" "$*"; }
+warn()  { printf "${YELLOW}==>${NC} %s\n" "$*"; }
+die()   { printf "${RED}Error:${NC} %s\n" "$*" >&2; exit 1; }
+
+# ---------------------------------------------------------------- arguments
+ADD_HOST=0; NEW_SECRETS=0; EDIT_SECRETS=0; PLAYBOOK_ARGS=()
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--add-host)     ADD_HOST=1 ;;
+		--new-secrets)  NEW_SECRETS=1 ;;
+		--edit-secrets) EDIT_SECRETS=1 ;;
+		-h|--help)      sed -n '2,19p' "$0" | sed 's/^#  \{0,1\}//'; exit 0 ;;
+		*)              PLAYBOOK_ARGS+=("$1") ;;
+	esac
+	shift
+done
+
+# ------------------------------------------------------------- 1. Ansible
+setup_ansible() {
+	if [ -x "$VENV/bin/ansible-playbook" ]; then return; fi
+	info "Installing Ansible in $VENV"
+	command -v python3 >/dev/null || die "python3 not found (sudo apt install python3)"
+	python3 -m venv "$VENV" 2>/dev/null \
+		|| die "python3-venv missing: sudo apt install python3-venv"
+	"$VENV/bin/pip" install --quiet --upgrade pip
+	"$VENV/bin/pip" install --quiet "ansible-core>=2.16,<2.22"
+	"$VENV/bin/ansible-galaxy" collection install -r "$ANSIBLE_DIR/requirements.yml" >/dev/null
+}
+
+# ------------------------------------------------------------ 2. Inventory
+has_hosts() {
+	sed -n '/^\[cloud1\]/,/^\[/p' "$INVENTORY" \
+		| grep -vE '^\s*(#|\[|$)' | grep -vq "$PLACEHOLDER_IP"
+}
+
+add_host() {
+	local ip domain user n name
+	echo
+	info "New server"
+	read -rp "  Public IP: " ip
+	[[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die "invalid IP: $ip"
+	read -rp "  Domain (e.g. cloud1.example.com, empty = use the IP): " domain
+	read -rp "  SSH user [root]: " user
+	user="${user:-root}"
+
+	# Comment out the example host, then pick the first free serverN name
+	sed -i -E "s/^(server[0-9]+ ansible_host=${PLACEHOLDER_IP//./\\.})/# \1/" "$INVENTORY"
+	n=1
+	while grep -qE "^server$n " "$INVENTORY"; do n=$((n + 1)); done
+	name="server$n"
+
+	local line="$name ansible_host=$ip domain=$domain"
+	[ "$user" != "root" ] && line="$line ansible_user=$user"
+
+	# Append the new host to [cloud1]
+	sed -i "/^\[cloud1\]/a $line" "$INVENTORY"
+	info "Added: $line"
+}
+
+# -------------------------------------------------------------- 3. Secrets
+VAULT_PASS_FILE=""
+cleanup() { [ -n "$VAULT_PASS_FILE" ] && rm -f "$VAULT_PASS_FILE"; }
+trap cleanup EXIT
+
+ask_vault_password() {
+	local confirm="${1:-0}" p1 p2
+	read -rsp "Vault password: " p1; echo
+	[ -n "$p1" ] || die "empty vault password"
+	if [ "$confirm" = 1 ]; then
+		read -rsp "Repeat vault password: " p2; echo
+		[ "$p1" = "$p2" ] || die "passwords do not match"
+	fi
+	VAULT_PASS_FILE="$(mktemp)"
+	chmod 600 "$VAULT_PASS_FILE"
+	printf '%s\n' "$p1" > "$VAULT_PASS_FILE"
+}
+
+gen_password() { python3 -c 'import secrets; print(secrets.token_urlsafe(18))'; }
+
+# ask VAR "Prompt" [default]
+ask() {
+	local __var="$1" prompt="$2" def="${3:-}" val
+	if [ -n "$def" ]; then read -rp "  $prompt [$def]: " val; val="${val:-$def}"
+	else read -rp "  $prompt: " val; fi
+	[ -n "$val" ] || die "$prompt cannot be empty"
+	printf -v "$__var" '%s' "$val"
+}
+
+# ask_password VAR "Prompt" generate(0/1)
+ask_password() {
+	local __var="$1" prompt="$2" gen="$3" p1 p2
+	if [ "$gen" = 1 ]; then
+		read -rsp "  $prompt (empty = random): " p1; echo
+		[ -z "$p1" ] && { printf -v "$__var" '%s' "$(gen_password)"; return; }
+	else
+		read -rsp "  $prompt: " p1; echo
+	fi
+	[ "${#p1}" -ge 8 ] || die "$prompt: at least 8 characters"
+	[[ "$p1" != *"'"* ]] || die "$prompt: the ' character is not allowed"
+	read -rsp "  Repeat: " p2; echo
+	[ "$p1" = "$p2" ] || die "passwords do not match"
+	printf -v "$__var" '%s' "$p1"
+}
+
+create_secrets() {
+	local acme db_user db_pass db_root wp_admin wp_admin_pass wp_admin_mail \
+		wp_user wp_user_pass wp_user_mail tmp
+
+	echo
+	info "Secrets (stored encrypted in ansible/vault/secrets.yml)"
+	ask           acme          "Let's Encrypt email"
+	ask           wp_admin      "WordPress admin user"
+	ask_password  wp_admin_pass "WordPress admin password" 0
+	ask           wp_admin_mail "WordPress admin email" "$acme"
+	ask           wp_user       "WordPress second user (author)"
+	ask_password  wp_user_pass  "WordPress second user password" 0
+	ask           wp_user_mail  "WordPress second user email"
+	ask           db_user       "Database user" "wpuser"
+	ask_password  db_pass       "Database password" 1
+	ask_password  db_root       "Database root password" 1
+	[ "$wp_admin" != "$wp_user" ] || die "both WordPress users have the same name"
+
+	echo
+	info "Choose a vault password (you will need it on every deploy)"
+	ask_vault_password 1
+
+	tmp="$(mktemp)"
+	chmod 600 "$tmp"
+	# Values go through the environment (not argv, visible in ps).
+	# json.dumps gives valid, safely quoted YAML scalars.
+	acme_email="$acme" db_user="$db_user" db_password="$db_pass" \
+	db_root_password="$db_root" wp_admin_user="$wp_admin" \
+	wp_admin_password="$wp_admin_pass" wp_admin_email="$wp_admin_mail" \
+	wp_user="$wp_user" wp_user_password="$wp_user_pass" wp_user_email="$wp_user_mail" \
+	python3 -I -c '
+import json, os, sys
+keys = ["acme_email", "db_user", "db_password", "db_root_password",
+        "wp_admin_user", "wp_admin_password", "wp_admin_email",
+        "wp_user", "wp_user_password", "wp_user_email"]
+with open(sys.argv[1], "w") as f:
+    f.write("---\n")
+    for k in keys:
+        f.write("vault_%s: %s\n" % (k, json.dumps(os.environ[k])))
+' "$tmp"
+	"$VENV/bin/ansible-vault" encrypt --vault-password-file "$VAULT_PASS_FILE" \
+		--output "$SECRETS" "$tmp" >/dev/null
+	rm -f "$tmp"
+	info "Secrets encrypted. See them with: .venv/bin/ansible-vault view ansible/vault/secrets.yml"
+}
+
+# ----------------------------------------------------------------- main
+setup_ansible
+export PATH="$VENV/bin:$PATH"
+cd "$ANSIBLE_DIR"
+
+if [ "$EDIT_SECRETS" = 1 ]; then
+	[ -f "$SECRETS" ] || die "no secrets file yet, run ./deploy.sh first"
+	exec ansible-vault edit "$SECRETS"
+fi
+
+[ "$ADD_HOST" = 1 ] && add_host
+has_hosts || { warn "No servers in ansible/inventory.ini"; add_host; }
+
+if [ "$NEW_SECRETS" = 1 ] || [ ! -f "$SECRETS" ]; then
+	[ -f "$SECRETS" ] && warn "Overwriting the existing secrets file"
+	create_secrets
+else
+	ask_vault_password 0
+fi
+
+ls ~/.ssh/id_* >/dev/null 2>&1 || warn "No SSH key in ~/.ssh: create one with ssh-keygen -t ed25519"
+
+echo
+info "Deploying to: $(sed -n '/^\[cloud1\]/,/^\[/p' "$INVENTORY" | grep -oE '^server[0-9]+' | xargs)"
+ansible-playbook playbook.yml --vault-password-file "$VAULT_PASS_FILE" "${PLAYBOOK_ARGS[@]}"

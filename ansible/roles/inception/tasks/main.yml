@@ -1,6 +1,25 @@
 ---
 # Deploys the docker-compose stack and bootstraps WordPress.
 
+- name: Check secrets can be written to .env
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item | length > 0
+      - "\"'\" not in item"
+      - "'\\n' not in item"
+    fail_msg: "Empty secret or secret with ' or a newline (check vault/secrets.yml)"
+    quiet: true
+  loop:
+    - "{{ db_user }}"
+    - "{{ db_password }}"
+    - "{{ db_root_password }}"
+    - "{{ wp_admin_user }}"
+    - "{{ wp_admin_password }}"
+    - "{{ wp_user }}"
+    - "{{ wp_user_password }}"
+  no_log: true
+
 - name: Create deploy directories
   ansible.builtin.file:
     path: "{{ item }}"
