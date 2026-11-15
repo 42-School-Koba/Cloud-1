@@ -1,0 +1,120 @@
+# Evaluación
+
+Lista de pasos para el día de la evaluación: crear la máquina, desplegar,
+demostrar y borrar.
+
+## 0. Antes de empezar
+
+- [ ] Acceso a la cuenta del proveedor cloud (hay que entrar **delante del
+      evaluador** con tu email/login; si no, se considera trampa).
+- [ ] Acceso al panel DNS del dominio (para el subdominio).
+- [ ] El repo clonado en la máquina desde la que despliegas.
+- [ ] `uv`, `python3-venv` o Ansible >= 2.15 disponible (en 42 hay `uv`).
+
+## 1. Crear la máquina virtual
+
+| Opción | Valor |
+|---|---|
+| Imagen | **Ubuntu 22.04 LTS** (x86_64) |
+| vCPU | **2** |
+| RAM | **4 GB** |
+| Disco | **10 GB** (si el mínimo del plan es mayor, vale ese) |
+| IP pública | **IPv4** |
+| Clave SSH | **Generar par de claves y descargar el `.pem`** |
+| Firewall del proveedor | Entrada solo **TCP 22, 80, 443** |
+
+Con 4 GB de RAM el playbook no crea swap. El stack usa ~600 MB de RAM y ~6 GB
+de disco.
+
+Anota:
+
+- IP pública: `________________`
+- Usuario SSH: `root` (en AWS es `ubuntu`)
+- Ruta del `.pem`: `________________`
+
+## 2. Subdominio
+
+En el panel DNS, registro **A**:
+
+| Tipo | Nombre | Valor | TTL |
+|---|---|---|---|
+| A | `cloud1` | IP de la máquina | 300 |
+
+- Sin registro `AAAA`.
+- En Cloudflare: **DNS only** (nube gris).
+- Comprobar que ya resuelve: `dig +short cloud1.tudominio.com`
+
+## 3. Desplegar
+
+```bash
+cd Cloud-1
+./deploy.sh
+```
+
+Responde:
+
+1. IP pública
+2. Subdominio (`cloud1.tudominio.com`)
+3. Usuario SSH (`root` / `ubuntu`)
+4. Clave: ruta al `.pem` o `p` para pegarla
+5. Secretos (solo la primera vez): email, admin y segundo usuario de WordPress,
+   usuario y contraseñas de la BD (vacías = aleatorias)
+6. Contraseña del vault (apúntala)
+
+Tarda unos 3-5 minutos. Al final muestra las URLs.
+
+> Si ya hay un servidor en el inventario: `./deploy.sh --add-host`.
+
+## 4. Demostrar al evaluador
+
+```bash
+# Web con HTTPS válido y redirección desde HTTP
+curl -I http://cloud1.tudominio.com
+```
+
+- `https://cloud1.tudominio.com` → WordPress
+- `https://cloud1.tudominio.com/wp-admin/` → login admin
+- `https://cloud1.tudominio.com/phpmyadmin/` → login con usuario/clave de la BD
+
+```bash
+# Solo 22, 80 y 443 abiertos; MariaDB inaccesible desde fuera
+nmap -Pn -p 1-10000 <IP>
+nc -zv -w 3 <IP> 3306
+
+# Idempotencia: la segunda ejecución da changed=0
+./deploy.sh
+
+# Persistencia: crear un post con imagen, reiniciar y comprobar que sigue
+ssh -i ansible/keys/server1.pem root@<IP> reboot
+# (esperar ~1 min y recargar la web)
+
+# Dentro del servidor
+ssh -i ansible/keys/server1.pem root@<IP>
+cd /opt/cloud1 && docker compose ps     # 1 proceso = 1 contenedor
+ufw status verbose
+```
+
+**Despliegue en otra máquina** (portabilidad / varios servidores): crear una
+segunda VM igual y
+
+```bash
+./deploy.sh --add-host --limit server2
+```
+
+Puntos a explicar: roles de Ansible (`common`, `firewall`, `docker`,
+`inception`), por qué solo Caddy publica puertos (Docker se salta `ufw`), red
+`db` interna, secretos cifrados con `ansible-vault`, TLS automático con Caddy.
+Detalles en [Notas.md](Notas.md).
+
+## 5. Después: borrarlo todo
+
+- [ ] **Eliminar la(s) máquina(s)** en el proveedor (y sus discos/volúmenes y
+      la IP pública si queda reservada: se cobran aparte).
+- [ ] Eliminar el par de claves en el proveedor.
+- [ ] Borrar el registro DNS `cloud1`.
+- [ ] En local:
+      ```bash
+      rm -rf ansible/keys/ ansible/vault/secrets.yml
+      git checkout ansible/inventory.ini
+      ```
+- [ ] Revisar la facturación del proveedor al día siguiente.

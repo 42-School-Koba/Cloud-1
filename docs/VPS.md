@@ -1,19 +1,18 @@
 # VPS
 
 Guía para crear el servidor y el subdominio donde se despliega `Cloud-1`.
+Para el día de la evaluación, paso a paso: [Evaluacion.md](Evaluacion.md).
 
 ## 1. Crear el servidor
 
-Coge **el plan más pequeño** del proveedor que cumpla esto:
-
-| Opción | Valor |
-|---|---|
-| Sistema | **Ubuntu 22.04 LTS** (x86_64) |
-| vCPU | **1** (2 si el plan barato ya los trae) |
-| RAM | **1-2 GB** |
-| Disco | **10 GB** basta (vale el mínimo del plan, suelen ser 20-25 GB) |
-| IPv4 pública | **Sí** |
-| Acceso | **Clave SSH** (usuario `root`) |
+| Opción | Elegido | Mínimo |
+|---|---|---|
+| Sistema | **Ubuntu 22.04 LTS** (x86_64) | Ubuntu 22.04 |
+| vCPU | **2** | 1 |
+| RAM | **4 GB** | 1 GB |
+| Disco | **10 GB** | 10 GB |
+| IPv4 pública | **Sí** | Sí |
+| Acceso | **Clave SSH** (`.pem`) | — |
 
 Consumo real aproximado:
 

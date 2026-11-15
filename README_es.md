@@ -57,7 +57,7 @@ y los secretos, los guarda cifrados con `ansible-vault` y ejecuta el playbook.
 - WordPress: `https://<dominio>/`
 - phpMyAdmin: `https://<dominio>/phpmyadmin/`
 
-Mas detalles en [docs/VPS.md](docs/VPS.md) (servidor y DNS) y [docs/Notas.md](docs/Notas.md) (arquitectura y comprobaciones de evaluacion).
+Mas detalles en [docs/Evaluacion.md](docs/Evaluacion.md) (pasos para la evaluacion), [docs/VPS.md](docs/VPS.md) (servidor y DNS) y [docs/Notas.md](docs/Notas.md) (arquitectura y comprobaciones de evaluacion).
 
 ## Seguridad
 
