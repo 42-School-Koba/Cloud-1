@@ -3,7 +3,7 @@
 #  Cloud-1 deploy
 #
 #  Runs on YOUR machine (the Ansible control node), not on the server:
-#    1. Installs Ansible in a local virtualenv (.venv)
+#    1. Uses the system Ansible (core >= 2.15) or installs it in .venv
 #    2. Asks for the server (IP + domain) if the inventory has none
 #    3. Asks for the secrets, writes ansible/vault/secrets.yml and encrypts it
 #    4. Runs the playbook: SSH -> install Docker, firewall, stack...
@@ -44,15 +44,41 @@ while [ $# -gt 0 ]; do
 done
 
 # ------------------------------------------------------------- 1. Ansible
+# The playbook needs ansible-core >= 2.15 (deb822_repository module)
+MIN_MINOR=15
+
+# Exit 0 if the ansible-playbook in $1 is >= 2.$MIN_MINOR
+ansible_ok() {
+	local ver
+	ver=$("$1" --version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+' | head -1) || return 1
+	[ "${ver%%.*}" -gt 2 ] || { [ "${ver%%.*}" -eq 2 ] && [ "${ver#*.}" -ge "$MIN_MINOR" ]; }
+}
+
 setup_ansible() {
-	if [ -x "$VENV/bin/ansible-playbook" ]; then return; fi
-	info "Installing Ansible in $VENV"
-	command -v python3 >/dev/null || die "python3 not found (sudo apt install python3)"
-	python3 -m venv "$VENV" 2>/dev/null \
-		|| die "python3-venv missing: sudo apt install python3-venv"
-	"$VENV/bin/pip" install --quiet --upgrade pip
-	"$VENV/bin/pip" install --quiet "ansible-core>=2.16,<2.22"
-	"$VENV/bin/ansible-galaxy" collection install -r "$ANSIBLE_DIR/requirements.yml" >/dev/null
+	local sys
+	sys="$(command -v ansible-playbook || true)"
+
+	if [ -n "$sys" ] && ansible_ok "$sys"; then
+		info "Using system Ansible: $("$sys" --version | head -1)"
+		export PATH="$(dirname "$sys"):$PATH"
+	else
+		[ -n "$sys" ] && warn "System Ansible is too old ($("$sys" --version | head -1)), using .venv"
+		if [ ! -x "$VENV/bin/ansible-playbook" ]; then
+			info "Installing Ansible in $VENV"
+			command -v python3 >/dev/null || die "python3 not found"
+			python3 -m venv "$VENV" 2>/dev/null \
+				|| die "python3-venv missing: sudo apt install python3-venv (or install ansible >= 2.$MIN_MINOR)"
+			"$VENV/bin/pip" install --quiet --upgrade pip
+			"$VENV/bin/pip" install --quiet "ansible-core>=2.16,<2.22"
+		fi
+		export PATH="$VENV/bin:$PATH"
+	fi
+
+	# Needed collections (installed in ~/.ansible/collections, no sudo)
+	if ! ansible-galaxy collection list community.general 2>/dev/null | grep -q '^community\.general '; then
+		info "Installing Ansible collection community.general"
+		ansible-galaxy collection install -r "$ANSIBLE_DIR/requirements.yml" >/dev/null
+	fi
 }
 
 # ------------------------------------------------------------ 2. Inventory
@@ -170,15 +196,14 @@ with open(sys.argv[1], "w") as f:
     for k in keys:
         f.write("vault_%s: %s\n" % (k, json.dumps(os.environ[k])))
 ' "$tmp"
-	"$VENV/bin/ansible-vault" encrypt --vault-password-file "$VAULT_PASS_FILE" \
+	ansible-vault encrypt --vault-password-file "$VAULT_PASS_FILE" \
 		--output "$SECRETS" "$tmp" >/dev/null
 	rm -f "$tmp"
-	info "Secrets encrypted. See them with: .venv/bin/ansible-vault view ansible/vault/secrets.yml"
+	info "Secrets encrypted. See them with: ./deploy.sh --edit-secrets"
 }
 
 # ----------------------------------------------------------------- main
 setup_ansible
-export PATH="$VENV/bin:$PATH"
 cd "$ANSIBLE_DIR"
 
 if [ "$EDIT_SECRETS" = 1 ]; then

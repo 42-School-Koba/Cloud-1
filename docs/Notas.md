@@ -8,8 +8,10 @@
 
 Se ejecuta en tu máquina (nodo de control de Ansible), no en el servidor:
 
-1. Instala Ansible en un virtualenv local (`.venv/`), sin tocar el sistema.
-   Solo necesita `python3` y `python3-venv`.
+1. Usa el Ansible del sistema si existe y es `ansible-core >= 2.15` (p. ej. en 42).
+   Si no, lo instala en un virtualenv local (`.venv/`) sin sudo: solo necesita
+   `python3` y `python3-venv`. La colección `community.general` se instala en
+   `~/.ansible/collections` si falta.
 2. Si el inventario no tiene servidores, pide IP, subdominio y usuario SSH.
 3. Si no existe `ansible/vault/secrets.yml`, pide los secretos (las contraseñas
    de la BD vacías se generan aleatorias), lo crea y lo cifra con `ansible-vault`.

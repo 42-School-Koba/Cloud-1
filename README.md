@@ -51,7 +51,7 @@ per process, and `Caddy` as the reverse proxy.
 ./deploy.sh
 ```
 
-The script installs `Ansible` in a local virtualenv, asks for the server (IP, domain)
+The script uses the system `Ansible` (or installs it in a local virtualenv), asks for the server (IP, domain)
 and the secrets, stores them in an encrypted `ansible-vault` file and runs the playbook.
 
 - WordPress: `https://<domain>/`
