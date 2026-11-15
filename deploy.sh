@@ -494,6 +494,9 @@ if [ "$NEW_SECRETS" = 1 ] || [ ! -f "$SECRETS" ]; then
 	[ -f "$SECRETS" ] && warn "Overwriting the existing secrets file"
 	create_secrets
 else
+	echo
+	info "Using the existing secrets (ansible/vault/secrets.yml)"
+	echo "  To enter them again: ./deploy.sh --new-secrets"
 	ask_vault_password 0
 fi
 
