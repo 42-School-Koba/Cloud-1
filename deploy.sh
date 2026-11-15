@@ -132,9 +132,22 @@ add_host() {
 	local ip domain user n name key=""
 	echo
 	info "New server"
-	read -rp "  Public IP: " ip
-	[[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die "invalid IP: $ip"
-	read -rp "  Domain (e.g. cloud1.example.com, empty = use the IP): " domain
+	read -rp "  Public IP or domain (e.g. 51.15.1.2 or cloud1.example.com): " ip
+	if [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+		read -rp "  Domain (e.g. cloud1.example.com, empty = use the IP): " domain
+	elif [[ "$ip" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$ ]]; then
+		# A domain: SSH goes through DNS and it is also the site domain
+		domain="$ip"
+		local resolved
+		resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
+		if [ -n "$resolved" ]; then
+			info "$domain -> $resolved"
+		else
+			warn "$domain does not resolve yet (DNS not propagated?)"
+		fi
+	else
+		die "invalid IP or domain: $ip"
+	fi
 	read -rp "  SSH user (root, ubuntu on AWS...) [root]: " user
 	user="${user:-root}"
 
