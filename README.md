@@ -45,8 +45,22 @@ per process, and `Caddy` as the reverse proxy.
 
 1. Create a cloud server with `Ubuntu 22.04` and add your `SSH` public key
 2. Point your `domain` DNS to the cloud server public IP so `Caddy` can issue `TLS` certs
-3. Configure `Ansible` variables (domain, database creds, WordPress admin creds, deploy user, install path)
-4. Run the main `Ansible` playbook from your machine
+3. Set each server IP and `domain` in `ansible/inventory.ini`
+4. Create the secrets file and encrypt it with `ansible-vault`
+5. Run the playbook from your machine
+
+```bash
+cd ansible
+ansible-galaxy collection install -r requirements.yml
+cp vault/secrets.example.yml vault/secrets.yml   # fill it in
+ansible-vault encrypt vault/secrets.yml
+ansible-playbook playbook.yml --ask-vault-pass
+```
+
+- WordPress: `https://<domain>/`
+- phpMyAdmin: `https://<domain>/phpmyadmin/`
+
+See [docs/VPS.md](docs/VPS.md) (server and DNS setup) and [docs/Notas.md](docs/Notas.md) (architecture and evaluation checks).
 
 ## Security notes
 

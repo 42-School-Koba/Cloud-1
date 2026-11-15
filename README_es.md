@@ -45,8 +45,22 @@ un contenedor por proceso, y `Caddy` como proxy inverso.
 
 1. Crea un servidor en la nube con `Ubuntu 22.04` y anade tu clave `SSH`
 2. Apunta el DNS del `dominio` a la IP publica para que `Caddy` pueda emitir `TLS`
-3. Configura las variables de `Ansible` (dominio, credenciales DB, admin WP, usuario deploy, ruta)
-4. Ejecuta el playbook principal de `Ansible` desde tu maquina
+3. Pon la IP y el `domain` de cada servidor en `ansible/inventory.ini`
+4. Crea el fichero de secretos y cifralo con `ansible-vault`
+5. Ejecuta el playbook desde tu maquina
+
+```bash
+cd ansible
+ansible-galaxy collection install -r requirements.yml
+cp vault/secrets.example.yml vault/secrets.yml   # rellenalo
+ansible-vault encrypt vault/secrets.yml
+ansible-playbook playbook.yml --ask-vault-pass
+```
+
+- WordPress: `https://<dominio>/`
+- phpMyAdmin: `https://<dominio>/phpmyadmin/`
+
+Mas detalles en [docs/VPS.md](docs/VPS.md) (servidor y DNS) y [docs/Notas.md](docs/Notas.md) (arquitectura y comprobaciones de evaluacion).
 
 ## Seguridad
 
