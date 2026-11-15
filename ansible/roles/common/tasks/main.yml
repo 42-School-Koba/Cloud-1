@@ -69,5 +69,6 @@
   when: common_swapfile.stat.exists
   ansible.builtin.lineinfile:
     path: /etc/fstab
+    regexp: '^\s*/swapfile\s'
     line: "/swapfile none swap sw 0 0"
     state: present
