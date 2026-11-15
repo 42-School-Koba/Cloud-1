@@ -110,6 +110,15 @@ if m:
 PY
 }
 
+# Read one line into the given variable. If input is closed (Ctrl+D, pipe)
+# stop instead of asking again forever.
+rd()  { IFS= read -r "$@" || { echo; die "input closed"; }; }
+# Report a wrong answer; the caller asks again
+bad() { printf "  ${RED}x${NC} %s, try again\n" "$*"; }
+
+IP_RE='^[0-9]{1,3}(\.[0-9]{1,3}){3}$'
+DOMAIN_RE='^([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$'
+
 # ask_ssh_key DEST: copy or paste a private key (.pem) into DEST (mode 600).
 # Returns 1 when the user wants the default key from ~/.ssh.
 ask_ssh_key() {
@@ -118,62 +127,75 @@ ask_ssh_key() {
 	echo "    - paste the key here (-----BEGIN ... -----END ... KEY-----)"
 	echo "    - or the path to the file (e.g. ~/Downloads/cloud1.pem)"
 	echo "    - empty = use your default key in ~/.ssh"
-	read -rp "  Key: " src
-	src="${src%$'\r'}"
-	[ -z "$src" ] && return 1
-
 	mkdir -p "$(dirname "$dest")"
-	( umask 077; : > "$dest" )
-	if [ "$src" = "p" ] || [[ "$src" == -----BEGIN* ]]; then
-		# Pasted key: the first line may already be in $src
-		if [ "$src" = "p" ]; then
-			echo "  Paste the key (from -----BEGIN to -----END ... KEY-----):"
-		else
-			printf '%s\n' "$src" >> "$dest"
-		fi
-		# Read until the END line (unless everything came in a single line)
-		if [[ "$src" != *-----END*KEY----- ]]; then
-			while IFS= read -rs line; do
-				line="${line%$'\r'}"
-				printf '%s\n' "$line" >> "$dest"
-				[[ "$line" == *-----END*KEY----- ]] && break
-			done
-		fi
-		normalize_pem "$dest"
-		echo "  (key received)"
-	else
-		src="${src/#\~/$HOME}"
-		[ -f "$src" ] || { rm -f "$dest"; die "key file not found: $src"; }
-		tr -d '\r' < "$src" > "$dest"
-	fi
-	chmod 600 "$dest"
+	while true; do
+		rd -p "  Key: " src
+		src="${src%$'\r'}"
+		[ -z "$src" ] && { rm -f "$dest"; return 1; }
 
-	grep -q -- '-----BEGIN .*PRIVATE KEY-----' "$dest" \
-		&& grep -q -- '-----END .*PRIVATE KEY-----' "$dest" \
-		|| { rm -f "$dest"; die "that does not look like a private key"; }
+		( umask 077; : > "$dest" )
+		if [ "$src" = "p" ] || [[ "$src" == -----BEGIN* ]]; then
+			# Pasted key: the first line may already be in $src
+			if [ "$src" = "p" ]; then
+				echo "  Paste the key (from -----BEGIN to -----END ... KEY-----):"
+			else
+				printf '%s\n' "$src" >> "$dest"
+			fi
+			# Read until the END line (unless everything came in a single line)
+			if [[ "$src" != *-----END*KEY----- ]]; then
+				while IFS= read -rs line; do
+					line="${line%$'\r'}"
+					printf '%s\n' "$line" >> "$dest"
+					[[ "$line" == *-----END*KEY----- ]] && break
+				done
+			fi
+			normalize_pem "$dest"
+			echo "  (key received)"
+		else
+			src="${src/#\~/$HOME}"
+			if [ ! -f "$src" ]; then bad "file not found: $src"; continue; fi
+			tr -d '\r' < "$src" > "$dest"
+		fi
+		chmod 600 "$dest"
+
+		if grep -q -- '-----BEGIN .*PRIVATE KEY-----' "$dest" \
+			&& grep -q -- '-----END .*PRIVATE KEY-----' "$dest"; then
+			return 0
+		fi
+		bad "that does not look like a private key"
+	done
 }
 
 add_host() {
-	local ip domain user n name key=""
+	local ip domain user n name key="" resolved
 	echo
 	info "New server"
-	read -rp "  Public IP or domain (e.g. 51.15.1.2 or cloud1.example.com): " ip
-	if [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
-		read -rp "  Domain (e.g. cloud1.example.com, empty = use the IP): " domain
-	elif [[ "$ip" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$ ]]; then
-		# A domain: SSH goes through DNS and it is also the site domain
-		domain="$ip"
-		local resolved
-		resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
-		if [ -n "$resolved" ]; then
-			info "$domain -> $resolved"
-		else
-			warn "$domain does not resolve yet (DNS not propagated?)"
+	while true; do
+		rd -p "  Public IP or domain (e.g. 51.15.1.2 or cloud1.example.com): " ip
+		ip="${ip//[[:space:]]/}"
+		if [[ "$ip" =~ $IP_RE ]]; then
+			while true; do
+				rd -p "  Domain (e.g. cloud1.example.com, empty = use the IP): " domain
+				domain="${domain//[[:space:]]/}"
+				[ -z "$domain" ] || [[ "$domain" =~ $DOMAIN_RE ]] && break
+				bad "invalid domain: $domain"
+			done
+			break
+		elif [[ "$ip" =~ $DOMAIN_RE ]]; then
+			# A domain: SSH goes through DNS and it is also the site domain
+			domain="$ip"
+			resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
+			if [ -n "$resolved" ]; then
+				info "$domain -> $resolved"
+			else
+				warn "$domain does not resolve yet (DNS not propagated?)"
+			fi
+			break
 		fi
-	else
-		die "invalid IP or domain: $ip"
-	fi
-	read -rp "  SSH user (root, ubuntu on AWS...) [root]: " user
+		bad "invalid IP or domain: '$ip'"
+	done
+	rd -p "  SSH user (root, ubuntu on AWS...) [root]: " user
+	user="${user//[[:space:]]/}"
 	user="${user:-root}"
 
 	# Comment out the example host, then pick the first free serverN name
@@ -211,49 +233,64 @@ trap cleanup EXIT
 # ask_vault_password CONFIRM(0/1) [DEFAULT]
 ask_vault_password() {
 	local confirm="${1:-0}" def="${2:-}" p1 p2
-	if [ -n "$def" ]; then
-		read -rsp "Vault password (Enter = default password): " p1; echo
-		p1="${p1:-$def}"
-	else
-		read -rsp "Vault password: " p1; echo
-		[ -n "$p1" ] || die "empty vault password"
-		if [ "$confirm" = 1 ]; then
-			read -rsp "Repeat vault password: " p2; echo
-			[ "$p1" = "$p2" ] || die "passwords do not match"
+	while true; do
+		if [ -n "$def" ]; then
+			rd -sp "Vault password (Enter = default password): " p1; echo
+			p1="${p1:-$def}"
+			break
 		fi
-	fi
+		rd -sp "Vault password: " p1; echo
+		[ -n "$p1" ] || { bad "empty password"; continue; }
+		if [ "$confirm" = 1 ]; then
+			rd -sp "Repeat vault password: " p2; echo
+			[ "$p1" = "$p2" ] || { bad "passwords do not match"; continue; }
+		fi
+		break
+	done
 	VAULT_PASS_FILE="$(mktemp)"
 	chmod 600 "$VAULT_PASS_FILE"
 	printf '%s\n' "$p1" > "$VAULT_PASS_FILE"
 }
 
-# ask VAR "Prompt" [default] [optional(0/1)]
-ask() {
-	local __var="$1" prompt="$2" def="${3:-}" optional="${4:-0}" val
-	if [ -n "$def" ]; then read -rp "  $prompt [$def]: " val; val="${val:-$def}"
-	else read -rp "  $prompt: " val; fi
-	[ -n "$val" ] || [ "$optional" = 1 ] || die "$prompt cannot be empty"
-	printf -v "$__var" '%s' "$val"
-}
+USER_RE='^[A-Za-z0-9_.-]+$'
+EMAIL_RE='^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
 
-check_password() {
-	[ "${#2}" -ge 8 ] || die "$1: at least 8 characters"
-	[[ "$2" != *"'"* ]] || die "$1: the ' character is not allowed"
+# ask VAR "Prompt" [default] [optional(0/1)] [regex]
+ask() {
+	local __var="$1" prompt="$2" def="${3:-}" optional="${4:-0}" re="${5:-}" val
+	while true; do
+		if [ -n "$def" ]; then rd -p "  $prompt [$def]: " val; val="${val:-$def}"
+		else rd -p "  $prompt: " val; fi
+		val="${val#"${val%%[![:space:]]*}"}"; val="${val%"${val##*[![:space:]]}"}"
+		if [ -z "$val" ]; then
+			[ "$optional" = 1 ] && break
+			bad "it cannot be empty"; continue
+		fi
+		if [ -n "$re" ] && ! [[ "$val" =~ $re ]]; then
+			bad "invalid value '$val'"; continue
+		fi
+		break
+	done
+	printf -v "$__var" '%s' "$val"
 }
 
 # ask_password VAR "Prompt" [default]: Enter = default, typed = asked twice
 ask_password() {
 	local __var="$1" prompt="$2" def="${3:-}" p1 p2
-	if [ -n "$def" ]; then
-		read -rsp "  $prompt (Enter = default): " p1; echo
-		[ -z "$p1" ] && { printf -v "$__var" '%s' "$def"; return; }
-	else
-		read -rsp "  $prompt: " p1; echo
-	fi
-	check_password "$prompt" "$p1"
-	read -rsp "  Repeat: " p2; echo
-	[ "$p1" = "$p2" ] || die "passwords do not match"
-	printf -v "$__var" '%s' "$p1"
+	while true; do
+		if [ -n "$def" ]; then
+			rd -sp "  $prompt (Enter = default): " p1; echo
+			[ -z "$p1" ] && { printf -v "$__var" '%s' "$def"; return; }
+		else
+			rd -sp "  $prompt: " p1; echo
+		fi
+		[ "${#p1}" -ge 8 ]   || { bad "at least 8 characters"; continue; }
+		[[ "$p1" != *"'"* ]] || { bad "the ' character is not allowed"; continue; }
+		rd -sp "  Repeat: " p2; echo
+		[ "$p1" = "$p2" ]    || { bad "passwords do not match"; continue; }
+		printf -v "$__var" '%s' "$p1"
+		return
+	done
 }
 
 create_secrets() {
@@ -268,23 +305,28 @@ create_secrets() {
 	echo
 	info "Secrets (stored encrypted in ansible/vault/secrets.yml)"
 	echo "  Defaults: every user/password below takes them when you press Enter."
-	ask           def_user      "Default user"
-	ask_password  def_pass      "Default password"
-	[[ "$def_user" =~ ^[A-Za-z0-9_.-]+$ ]] || die "user: only letters, digits, _ . -"
+	ask           def_user      "Default user" "" 0 "$USER_RE"
+	ask_password  def_pass      "Default password (min 8 chars)"
 
 	echo
-	ask           wp_admin      "WordPress admin user" "$def_user"
+	ask           wp_admin      "WordPress admin user" "$def_user" 0 "$USER_RE"
 	ask_password  wp_admin_pass "WordPress admin password" "$def_pass"
-	ask           wp_admin_mail "WordPress admin email" "$wp_admin@$mail_domain"
-	ask           wp_user       "WordPress second user (author)" "${def_user}2"
+	ask           wp_admin_mail "WordPress admin email" "$wp_admin@$mail_domain" 0 "$EMAIL_RE"
+	while true; do
+		ask       wp_user       "WordPress second user (author)" "${wp_admin}2" 0 "$USER_RE"
+		[ "$wp_user" != "$wp_admin" ] && break
+		bad "it must be different from the admin user"
+	done
 	ask_password  wp_user_pass  "WordPress second user password" "$def_pass"
-	ask           wp_user_mail  "WordPress second user email" "$wp_user@$mail_domain"
-	ask           db_user       "Database user" "$def_user"
+	while true; do
+		ask       wp_user_mail  "WordPress second user email" "$wp_user@$mail_domain" 0 "$EMAIL_RE"
+		[ "$wp_user_mail" != "$wp_admin_mail" ] && break
+		bad "it must be different from the admin email"
+	done
+	ask           db_user       "Database user" "$def_user" 0 "$USER_RE"
 	ask_password  db_pass       "Database password" "$def_pass"
 	ask_password  db_root       "Database root password" "$def_pass"
-	ask           acme          "Let's Encrypt email (optional, Enter = none)" "" 1
-	[ "$wp_admin" != "$wp_user" ] || die "both WordPress users have the same name"
-	[ "$wp_admin_mail" != "$wp_user_mail" ] || die "both WordPress users have the same email"
+	ask           acme          "Let's Encrypt email (optional, Enter = none)" "" 1 "$EMAIL_RE"
 
 	echo
 	info "Vault password (you will need it on every deploy)"
