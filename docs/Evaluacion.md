@@ -60,10 +60,10 @@ cd Cloud-1
 
 Responde:
 
-1. IP pública **o** directamente el subdominio (`cloud.kobayashi82.net`).
-   Con el subdominio no pregunta el dominio aparte y muestra a qué IP resuelve
-   (debe ser la de la máquina; si no resuelve aún, espera a que propague el DNS).
-2. Si pusiste una IP: el subdominio
+1. El subdominio (`cloud1.kobayashi82.net`) **o** la IP pública.
+2. La IP del servidor (si pusiste el subdominio te propone la que resuelve el
+   DNS: **compárala con la del panel**, tras un cambio de DNS puede salir la
+   vieja de caché) o el subdominio (si pusiste la IP).
 3. Usuario SSH (`root` / `ubuntu`)
 4. Clave: **pégala tal cual** (desde `-----BEGIN` hasta `-----END ... KEY-----`) o escribe la ruta al `.pem`
 5. Secretos (solo la primera vez):

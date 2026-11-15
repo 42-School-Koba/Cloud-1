@@ -191,14 +191,26 @@ add_host() {
 			done
 			break
 		elif [[ "$ip" =~ $DOMAIN_RE ]]; then
-			# A domain: SSH goes through DNS and it is also the site domain
+			# A domain: it is the site domain. For SSH we store the IP, because
+			# right after a DNS change resolvers may still return the old one.
 			domain="$ip"
 			resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
 			if [ -n "$resolved" ]; then
-				info "$domain -> $resolved"
+				info "$domain -> $resolved (DNS, may be an old cached value)"
 			else
 				warn "$domain does not resolve yet (DNS not propagated?)"
 			fi
+			while true; do
+				if [ -n "$resolved" ]; then
+					rd -p "  Server IP (check it in your provider panel) [$resolved]: " ip
+					ip="${ip//[[:space:]]/}"; ip="${ip:-$resolved}"
+				else
+					rd -p "  Server IP (from your provider panel): " ip
+					ip="${ip//[[:space:]]/}"
+				fi
+				[[ "$ip" =~ $IP_RE ]] && break
+				bad "invalid IP: '$ip'"
+			done
 			break
 		fi
 		bad "invalid IP or domain: '$ip'"
