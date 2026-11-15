@@ -14,8 +14,9 @@
 #    ./deploy.sh --new-secrets        recreate the secrets file, then deploy
 #    ./deploy.sh --edit-secrets       edit the encrypted secrets and exit
 #    ./deploy.sh --list               list the servers in the inventory
-#    ./deploy.sh --remove-host        remove one or all servers (and their keys)
-#    ./deploy.sh --reset              remove all servers, keys and secrets
+#    ./deploy.sh --remove-host        remove one server (and its key); removing
+#                                     the last one (or all) also removes secrets
+#    ./deploy.sh --remove | --reset   remove all servers, keys and secrets
 #    ./deploy.sh --limit server2      any other option goes to ansible-playbook
 #
 #  Removing a server only touches local files: delete the machine itself
@@ -45,7 +46,7 @@ while [ $# -gt 0 ]; do
 		--edit-secrets) EDIT_SECRETS=1 ;;
 		--list)         ACTION=list ;;
 		--remove-host)  ACTION=remove ;;
-		--reset)        ACTION=reset ;;
+		--reset|--remove) ACTION=reset ;;
 		-h|--help)      sed -n '3,/^# =====/p' "$0" | sed '$d; s/^# \{0,2\}//'; exit 0 ;;
 		*)              PLAYBOOK_ARGS+=("$1") ;;
 	esac
@@ -325,6 +326,11 @@ remove_hosts() {
 		bad "no server '$choice'"
 	done
 	for choice in "${names[@]}"; do delete_host "$choice"; done
+	# No servers left: the secrets and keys are not needed any more
+	if [ -z "$(list_hosts)" ]; then
+		rm -rf "$ANSIBLE_DIR/keys"
+		if [ -f "$SECRETS" ]; then rm -f "$SECRETS"; info "Secrets removed (no servers left)"; fi
+	fi
 	echo "  Remember to delete the machine(s) in your cloud provider."
 }
 

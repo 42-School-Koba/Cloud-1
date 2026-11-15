@@ -127,6 +127,6 @@ Detalles en [Notas.md](Notas.md).
       la IP pública si queda reservada: se cobran aparte).
 - [ ] Eliminar el par de claves en el proveedor.
 - [ ] Borrar el registro DNS `cloud1`.
-- [ ] En local: `./deploy.sh --reset` (quita servidores, claves y secretos).
+- [ ] En local: `./deploy.sh --remove` (quita servidores, claves y secretos).
       Para quitar solo uno: `./deploy.sh --remove-host`.
 - [ ] Revisar la facturación del proveedor al día siguiente.
