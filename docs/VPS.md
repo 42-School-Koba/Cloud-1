@@ -7,7 +7,7 @@ Para el día de la evaluación, paso a paso: [Evaluacion.md](Evaluacion.md).
 
 | Opción | Elegido | Mínimo |
 |---|---|---|
-| Sistema | **Ubuntu 22.04 LTS** (x86_64) | Ubuntu 22.04 |
+| Sistema | **Ubuntu 24.04 LTS** (x86_64) | Ubuntu 22.04 / 24.04 |
 | vCPU | **2** | 1 |
 | RAM | **4 GB** | 1 GB |
 | Disco | **10 GB** | 10 GB |
@@ -26,7 +26,7 @@ Más recursos solo gastan créditos.
 
 Al crearlo:
 
-1. Elige la imagen `Ubuntu 22.04 LTS`.
+1. Elige la imagen `Ubuntu 24.04 LTS` (o 22.04 si la ofrece).
 2. Clave SSH, una de dos:
    - Deja que el proveedor genere un par de claves y descarga el `.pem`.
      `./deploy.sh` te pedirá la ruta del fichero o que pegues su contenido

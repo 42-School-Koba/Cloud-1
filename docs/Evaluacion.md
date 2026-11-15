@@ -15,13 +15,17 @@ demostrar y borrar.
 
 | Opción | Valor |
 |---|---|
-| Imagen | **Ubuntu 22.04 LTS** (x86_64) |
+| Imagen | **Ubuntu 22.04 o 24.04 LTS** (x86_64) |
 | vCPU | **2** |
 | RAM | **4 GB** |
 | Disco | **10 GB** (si el mínimo del plan es mayor, vale ese) |
 | IP pública | **IPv4** |
 | Clave SSH | **Generar par de claves y descargar el `.pem`** |
 | Firewall del proveedor | Entrada solo **TCP 22, 80, 443** |
+
+El subject pide "Ubuntu 22.04 LTS-like": la 24.04 LTS vale (es la que ofrece
+el proveedor). El playbook no depende de la versión: el repo de Docker usa el
+codename del servidor (`jammy` / `noble`).
 
 Con 4 GB de RAM el playbook no crea swap. El stack usa ~600 MB de RAM y ~6 GB
 de disco.
