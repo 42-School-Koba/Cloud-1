@@ -7,10 +7,10 @@ Para el día de la evaluación, paso a paso: [Evaluacion.md](Evaluacion.md).
 
 | Opción | Elegido | Mínimo |
 |---|---|---|
-| Sistema | **Ubuntu 24.04 LTS** (x86_64) | Ubuntu 22.04 / 24.04 |
+| Sistema | **Ubuntu 22.04 LTS server** (x86_64) | Ubuntu 22.04 / 24.04, sin escritorio |
 | vCPU | **2** | 1 |
 | RAM | **4 GB** | 1 GB |
-| Disco | **20 GB** | según la imagen (ver abajo) |
+| Disco | **10 GB** | 10 GB |
 | IPv4 pública | **Sí** | Sí |
 | Acceso | **Clave SSH** (`.pem`) | — |
 
@@ -19,17 +19,16 @@ Consumo real aproximado:
 - **RAM:** ~600 MB en reposo (MariaDB ~150 MB, PHP-FPM ~100 MB, phpMyAdmin ~80 MB,
   Caddy ~30 MB, Docker ~150 MB). Con 1 GB funciona: el playbook crea 1 GB de swap
   solo si la máquina tiene menos de 2 GB.
-- **Disco:** sistema + imágenes Docker (~2.5 GB) + datos (MBs). El sistema
-  depende del proveedor: una imagen mínima son ~2.5 GB, pero la de clouding.io
-  trae snaps y paquetes de escritorio y ocupa ~7 GB, así que 10 GB se quedan
-  cortos. **20 GB** va holgado. El playbook limpia la caché de apt y comprueba
-  que queda espacio antes de arrancar los contenedores.
+- **Disco:** sistema ~2.5 GB + imágenes Docker ~2.5 GB + datos (MBs): unos
+  5-6 GB. Con una imagen **Desktop** el sistema ya ocupa ~7 GB y 10 GB no
+  bastan: usa siempre la imagen server. El playbook limpia la caché de apt y
+  comprueba que queda espacio antes de arrancar los contenedores.
 
 Más recursos solo gastan créditos.
 
 Al crearlo:
 
-1. Elige la imagen `Ubuntu 24.04 LTS` (o 22.04 si la ofrece).
+1. Elige la imagen `Ubuntu 22.04 LTS` **sin escritorio** (no la "Desktop").
 2. Clave SSH, una de dos:
    - Deja que el proveedor genere un par de claves y descarga el `.pem`.
      `./deploy.sh` te pedirá la ruta del fichero o que pegues su contenido
