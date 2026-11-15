@@ -170,67 +170,87 @@ VAULT_PASS_FILE=""
 cleanup() { [ -n "$VAULT_PASS_FILE" ] && rm -f "$VAULT_PASS_FILE"; }
 trap cleanup EXIT
 
+# ask_vault_password CONFIRM(0/1) [DEFAULT]
 ask_vault_password() {
-	local confirm="${1:-0}" p1 p2
-	read -rsp "Vault password: " p1; echo
-	[ -n "$p1" ] || die "empty vault password"
-	if [ "$confirm" = 1 ]; then
-		read -rsp "Repeat vault password: " p2; echo
-		[ "$p1" = "$p2" ] || die "passwords do not match"
+	local confirm="${1:-0}" def="${2:-}" p1 p2
+	if [ -n "$def" ]; then
+		read -rsp "Vault password (Enter = default password): " p1; echo
+		p1="${p1:-$def}"
+	else
+		read -rsp "Vault password: " p1; echo
+		[ -n "$p1" ] || die "empty vault password"
+		if [ "$confirm" = 1 ]; then
+			read -rsp "Repeat vault password: " p2; echo
+			[ "$p1" = "$p2" ] || die "passwords do not match"
+		fi
 	fi
 	VAULT_PASS_FILE="$(mktemp)"
 	chmod 600 "$VAULT_PASS_FILE"
 	printf '%s\n' "$p1" > "$VAULT_PASS_FILE"
 }
 
-gen_password() { python3 -c 'import secrets; print(secrets.token_urlsafe(18))'; }
-
-# ask VAR "Prompt" [default]
+# ask VAR "Prompt" [default] [optional(0/1)]
 ask() {
-	local __var="$1" prompt="$2" def="${3:-}" val
+	local __var="$1" prompt="$2" def="${3:-}" optional="${4:-0}" val
 	if [ -n "$def" ]; then read -rp "  $prompt [$def]: " val; val="${val:-$def}"
 	else read -rp "  $prompt: " val; fi
-	[ -n "$val" ] || die "$prompt cannot be empty"
+	[ -n "$val" ] || [ "$optional" = 1 ] || die "$prompt cannot be empty"
 	printf -v "$__var" '%s' "$val"
 }
 
-# ask_password VAR "Prompt" generate(0/1)
+check_password() {
+	[ "${#2}" -ge 8 ] || die "$1: at least 8 characters"
+	[[ "$2" != *"'"* ]] || die "$1: the ' character is not allowed"
+}
+
+# ask_password VAR "Prompt" [default]: Enter = default, typed = asked twice
 ask_password() {
-	local __var="$1" prompt="$2" gen="$3" p1 p2
-	if [ "$gen" = 1 ]; then
-		read -rsp "  $prompt (empty = random): " p1; echo
-		[ -z "$p1" ] && { printf -v "$__var" '%s' "$(gen_password)"; return; }
+	local __var="$1" prompt="$2" def="${3:-}" p1 p2
+	if [ -n "$def" ]; then
+		read -rsp "  $prompt (Enter = default): " p1; echo
+		[ -z "$p1" ] && { printf -v "$__var" '%s' "$def"; return; }
 	else
 		read -rsp "  $prompt: " p1; echo
 	fi
-	[ "${#p1}" -ge 8 ] || die "$prompt: at least 8 characters"
-	[[ "$p1" != *"'"* ]] || die "$prompt: the ' character is not allowed"
+	check_password "$prompt" "$p1"
 	read -rsp "  Repeat: " p2; echo
 	[ "$p1" = "$p2" ] || die "passwords do not match"
 	printf -v "$__var" '%s' "$p1"
 }
 
 create_secrets() {
-	local acme db_user db_pass db_root wp_admin wp_admin_pass wp_admin_mail \
-		wp_user wp_user_pass wp_user_mail tmp
+	local def_user def_pass mail_domain acme db_user db_pass db_root \
+		wp_admin wp_admin_pass wp_admin_mail wp_user wp_user_pass wp_user_mail tmp
+
+	# Emails default to <user>@<first domain in the inventory>
+	mail_domain="$(grep -oE '^server[0-9]+ .*domain=[^ ]+' "$INVENTORY" \
+		| grep -oE 'domain=[^ ]+' | head -1 | cut -d= -f2)"
+	mail_domain="${mail_domain:-example.com}"
 
 	echo
 	info "Secrets (stored encrypted in ansible/vault/secrets.yml)"
-	ask           acme          "Let's Encrypt email"
-	ask           wp_admin      "WordPress admin user"
-	ask_password  wp_admin_pass "WordPress admin password" 0
-	ask           wp_admin_mail "WordPress admin email" "$acme"
-	ask           wp_user       "WordPress second user (author)"
-	ask_password  wp_user_pass  "WordPress second user password" 0
-	ask           wp_user_mail  "WordPress second user email"
-	ask           db_user       "Database user" "wpuser"
-	ask_password  db_pass       "Database password" 1
-	ask_password  db_root       "Database root password" 1
-	[ "$wp_admin" != "$wp_user" ] || die "both WordPress users have the same name"
+	echo "  Defaults: every user/password below takes them when you press Enter."
+	ask           def_user      "Default user"
+	ask_password  def_pass      "Default password"
+	[[ "$def_user" =~ ^[A-Za-z0-9_.-]+$ ]] || die "user: only letters, digits, _ . -"
 
 	echo
-	info "Choose a vault password (you will need it on every deploy)"
-	ask_vault_password 1
+	ask           wp_admin      "WordPress admin user" "$def_user"
+	ask_password  wp_admin_pass "WordPress admin password" "$def_pass"
+	ask           wp_admin_mail "WordPress admin email" "$wp_admin@$mail_domain"
+	ask           wp_user       "WordPress second user (author)" "${def_user}2"
+	ask_password  wp_user_pass  "WordPress second user password" "$def_pass"
+	ask           wp_user_mail  "WordPress second user email" "$wp_user@$mail_domain"
+	ask           db_user       "Database user" "$def_user"
+	ask_password  db_pass       "Database password" "$def_pass"
+	ask_password  db_root       "Database root password" "$def_pass"
+	ask           acme          "Let's Encrypt email (optional, Enter = none)" "" 1
+	[ "$wp_admin" != "$wp_user" ] || die "both WordPress users have the same name"
+	[ "$wp_admin_mail" != "$wp_user_mail" ] || die "both WordPress users have the same email"
+
+	echo
+	info "Vault password (you will need it on every deploy)"
+	ask_vault_password 1 "$def_pass"
 
 	tmp="$(mktemp)"
 	chmod 600 "$tmp"
@@ -253,7 +273,7 @@ with open(sys.argv[1], "w") as f:
 	ansible-vault encrypt --vault-password-file "$VAULT_PASS_FILE" \
 		--output "$SECRETS" "$tmp" >/dev/null
 	rm -f "$tmp"
-	info "Secrets encrypted. See them with: ./deploy.sh --edit-secrets"
+	info "Secrets encrypted. See/edit them with: ./deploy.sh --edit-secrets"
 }
 
 # ----------------------------------------------------------------- main

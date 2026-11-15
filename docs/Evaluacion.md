@@ -57,9 +57,15 @@ Responde:
 2. Subdominio (`cloud1.tudominio.com`)
 3. Usuario SSH (`root` / `ubuntu`)
 4. Clave: ruta al `.pem` o `p` para pegarla
-5. Secretos (solo la primera vez): email, admin y segundo usuario de WordPress,
-   usuario y contraseñas de la BD (vacías = aleatorias)
-6. Contraseña del vault (apúntala)
+5. Secretos (solo la primera vez):
+   - **Usuario por defecto** (p. ej. `alex`) y **contraseña por defecto**
+     (mín. 8 caracteres, dos veces)
+   - Después **Enter en todo**: admin de WordPress = `alex`, segundo usuario =
+     `alex2`, usuario de la BD = `alex`, todas las contraseñas = la por defecto,
+     emails = `alex@<dominio>`, sin email de Let's Encrypt
+   - Si escribes algo en una pregunta, ese valor sustituye al por defecto
+6. Contraseña del vault: Enter = la contraseña por defecto. En los siguientes
+   `./deploy.sh` es lo único que pide.
 
 Tarda unos 3-5 minutos. Al final muestra las URLs.
 
