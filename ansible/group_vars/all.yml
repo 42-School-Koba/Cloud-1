@@ -1,0 +1,48 @@
+---
+# ---------------------------------------------------------------------------
+#  Non-secret settings. Secrets live in vault/secrets.yml (ansible-vault).
+# ---------------------------------------------------------------------------
+
+# Where the stack is deployed on the server
+deploy_path: /opt/cloud1
+
+# Public name of the site. Set per host in inventory.ini (domain=...).
+# Empty -> the site is served on the host IP with Caddy's internal CA.
+domain: ""
+site_address: "{{ domain if domain | length > 0 else ansible_host }}"
+site_url: "https://{{ site_address }}"
+
+# Email used by Let's Encrypt (expiry notices). Optional.
+acme_email: "{{ vault_acme_email | default('') }}"
+
+# Swap file (helps small 1-2 GB instances). 0 disables it.
+swap_size_mb: 2048
+
+# Firewall: only these TCP ports are reachable from the internet
+firewall_allowed_ports:
+  - 22
+  - 80
+  - 443
+
+# Container images (official images, pinned versions)
+images:
+  caddy: caddy:2.8-alpine
+  wordpress: wordpress:6.6-php8.3-fpm
+  wpcli: wordpress:cli-2.11-php8.3
+  mariadb: mariadb:11.4
+  phpmyadmin: phpmyadmin:5.2-apache
+
+# WordPress
+wp_title: Cloud-1
+wp_admin_user: "{{ vault_wp_admin_user }}"
+wp_admin_password: "{{ vault_wp_admin_password }}"
+wp_admin_email: "{{ vault_wp_admin_email }}"
+wp_user: "{{ vault_wp_user }}"
+wp_user_password: "{{ vault_wp_user_password }}"
+wp_user_email: "{{ vault_wp_user_email }}"
+
+# Database
+db_name: wordpress
+db_user: "{{ vault_db_user }}"
+db_password: "{{ vault_db_password }}"
+db_root_password: "{{ vault_db_root_password }}"

@@ -15,3 +15,6 @@
 !README.md
 !README_es.md
 !LICENSE
+
+# Real secrets never go to git (use ansible/vault/secrets.example.yml)
+ansible/vault/secrets.yml

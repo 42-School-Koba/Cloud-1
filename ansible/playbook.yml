@@ -1,0 +1,32 @@
+---
+# Cloud-1: deploys the WordPress stack on every host of the [cloud1] group.
+#
+#   ansible-playbook playbook.yml --ask-vault-pass
+#
+# Tags: common, firewall, docker, inception
+
+- name: Deploy Cloud-1
+  hosts: cloud1
+  become: true
+  gather_facts: true
+
+  vars_files:
+    - vault/secrets.yml
+
+  pre_tasks:
+    - name: Check supported OS
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution in ['Ubuntu', 'Debian']
+        fail_msg: "Unsupported OS: {{ ansible_distribution }} {{ ansible_distribution_version }}"
+        quiet: true
+
+  roles:
+    - role: common
+      tags: common
+    - role: firewall
+      tags: firewall
+    - role: docker
+      tags: docker
+    - role: inception
+      tags: inception

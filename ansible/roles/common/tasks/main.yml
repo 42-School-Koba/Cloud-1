@@ -1,0 +1,58 @@
+---
+# Base system: packages and swap.
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - ufw
+      - python3-apt
+      - python3-debian
+    state: present
+
+# --- Swap -------------------------------------------------------------------
+
+- name: Check existing swap
+  ansible.builtin.command: swapon --show=NAME --noheadings
+  register: common_swap_status
+  changed_when: false
+
+- name: Create swap file
+  when: swap_size_mb | int > 0 and common_swap_status.stdout | length == 0
+  block:
+    - name: Allocate swap file
+      ansible.builtin.command: "fallocate -l {{ swap_size_mb }}M /swapfile"
+      args:
+        creates: /swapfile
+
+    - name: Protect swap file
+      ansible.builtin.file:
+        path: /swapfile
+        mode: "0600"
+
+    - name: Format swap file
+      ansible.builtin.command: mkswap /swapfile
+      changed_when: true
+
+    - name: Enable swap file
+      ansible.builtin.command: swapon /swapfile
+      changed_when: true
+
+- name: Check our swap file
+  ansible.builtin.stat:
+    path: /swapfile
+  register: common_swapfile
+
+- name: Persist swap file across reboots
+  when: common_swapfile.stat.exists
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "/swapfile none swap sw 0 0"
+    state: present

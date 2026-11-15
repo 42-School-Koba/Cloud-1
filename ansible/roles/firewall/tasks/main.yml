@@ -1,0 +1,33 @@
+---
+# UFW: deny everything incoming except SSH, HTTP and HTTPS.
+#
+# Note: Docker writes its own iptables rules for *published* ports and skips
+# UFW. That is why only Caddy publishes ports (80/443); MariaDB, PHP-FPM and
+# phpMyAdmin are only reachable on the internal Docker network.
+
+- name: Allow SSH first (avoid locking ourselves out)
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: Allow public ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: "{{ firewall_allowed_ports | reject('equalto', 22) | list }}"
+
+- name: Default deny incoming
+  community.general.ufw:
+    direction: incoming
+    default: deny
+
+- name: Default allow outgoing
+  community.general.ufw:
+    direction: outgoing
+    default: allow
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
