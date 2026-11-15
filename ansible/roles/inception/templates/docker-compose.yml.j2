@@ -1,0 +1,105 @@
+# {{ ansible_managed }}
+#
+# One process = one container. Only Caddy publishes ports (80/443).
+# MariaDB only lives on the internal "db" network (no route to/from outside).
+
+name: cloud1
+
+services:
+
+  # ------------------------------------------------------------------ CADDY
+  caddy:
+    image: {{ images.caddy }}
+    container_name: caddy
+    restart: always
+    depends_on:
+      wordpress:
+        condition: service_started
+      phpmyadmin:
+        condition: service_started
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - wp-data:/var/www/html:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - web
+
+  # -------------------------------------------------------------- WORDPRESS
+  wordpress:
+    image: {{ images.wordpress }}
+    container_name: wordpress
+    restart: always
+    env_file: .env
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    volumes:
+      - wp-data:/var/www/html
+    networks:
+      - web
+      - db
+
+  # ---------------------------------------------------------------- MARIADB
+  mariadb:
+    image: {{ images.mariadb }}
+    container_name: mariadb
+    restart: always
+    env_file: .env
+    volumes:
+      - db-data:/var/lib/mysql
+    networks:
+      - db
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ------------------------------------------------------------- PHPMYADMIN
+  phpmyadmin:
+    image: {{ images.phpmyadmin }}
+    container_name: phpmyadmin
+    restart: always
+    env_file: .env
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - web
+      - db
+
+  # ------------------------------------------------- WP-CLI (one-shot task)
+  # Not started by "up": Ansible runs it with "docker compose run --rm wpcli"
+  # to install WordPress and create the users (idempotent).
+  wpcli:
+    image: {{ images.wpcli }}
+    profiles: ["tools"]
+    user: "33:33"                 # www-data of the Debian-based wordpress image
+    env_file: .env
+    environment:
+      HOME: /tmp
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    volumes:
+      - wp-data:/var/www/html
+      - ./wordpress.sh:/usr/local/bin/wordpress.sh:ro
+    entrypoint: ["sh", "/usr/local/bin/wordpress.sh"]
+    networks:
+      - db
+
+volumes:
+  wp-data:
+  db-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  web:
+  db:
+    internal: true

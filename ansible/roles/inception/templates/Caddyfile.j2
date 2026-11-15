@@ -1,0 +1,39 @@
+# {{ ansible_managed }}
+{
+{% if acme_email | length > 0 %}
+	email {{ acme_email }}
+{% endif %}
+}
+
+{{ site_address }} {
+{% if domain | length == 0 %}
+	# No domain: Let's Encrypt can't issue a cert for a bare IP -> internal CA
+	tls internal
+{% endif %}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# --- phpMyAdmin: https://{{ site_address }}/phpmyadmin/
+	redir /phpmyadmin /phpmyadmin/ 308
+	handle_path /phpmyadmin/* {
+		reverse_proxy phpmyadmin:80
+	}
+
+	# --- WordPress: everything else
+	handle {
+		root * /var/www/html
+
+		# Never serve config, hidden files or logs
+		@forbidden path /wp-config.php /.* /*.log /xmlrpc.php
+		respond @forbidden 403
+
+		php_fastcgi wordpress:9000
+		file_server
+	}
+}
