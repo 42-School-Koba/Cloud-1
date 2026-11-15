@@ -37,6 +37,11 @@
       - docker-compose-plugin
     state: present
 
+# Downloaded .deb files are not needed any more (hundreds of MB on small disks)
+- name: Clean apt cache
+  ansible.builtin.apt:
+    clean: true
+
 - name: Enable Docker on boot
   ansible.builtin.systemd:
     name: "{{ item }}"

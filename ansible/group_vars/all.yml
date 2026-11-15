@@ -19,6 +19,9 @@ acme_email: "{{ vault_acme_email | default('') }}"
 # 0 disables it.
 swap_size_mb: 1024
 
+# Free space needed on / to start the stack (MariaDB, WordPress files, logs)
+min_free_disk_mb: 512
+
 # Firewall: only these TCP ports are reachable from the internet
 firewall_allowed_ports:
   - 22

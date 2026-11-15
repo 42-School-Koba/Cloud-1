@@ -18,7 +18,7 @@ demostrar y borrar.
 | Imagen | **Ubuntu 22.04 o 24.04 LTS** (x86_64) |
 | vCPU | **2** |
 | RAM | **4 GB** |
-| Disco | **10 GB** (si el mínimo del plan es mayor, vale ese) |
+| Disco | **20 GB** |
 | IP pública | **IPv4** |
 | Clave SSH | **Generar par de claves y descargar el `.pem`** |
 | Firewall del proveedor | Entrada solo **TCP 22, 80, 443** |
@@ -27,8 +27,11 @@ El subject pide "Ubuntu 22.04 LTS-like": la 24.04 LTS vale (es la que ofrece
 el proveedor). El playbook no depende de la versión: el repo de Docker usa el
 codename del servidor (`jammy` / `noble`).
 
-Con 4 GB de RAM el playbook no crea swap. El stack usa ~600 MB de RAM y ~6 GB
-de disco.
+Con 4 GB de RAM el playbook no crea swap. El stack usa ~600 MB de RAM.
+
+Disco: con 10 GB no basta en clouding.io. Su imagen "Ubuntu Server 24.04"
+ya ocupa ~7 GB (snaps de Firefox/GNOME, firmware, librerías gráficas) y las
+imágenes Docker ocupan ~2.5 GB. Con 20 GB va holgado.
 
 Anota:
 

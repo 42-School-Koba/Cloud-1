@@ -71,6 +71,23 @@
     chdir: "{{ deploy_path }}"
   changed_when: false
 
+- name: Check free disk space
+  ansible.builtin.command: df --output=avail -BM /
+  register: inception_df
+  changed_when: false
+
+- name: Fail early when the disk is full
+  ansible.builtin.assert:
+    that:
+      - inception_free_mb | int >= min_free_disk_mb | int
+    fail_msg: >-
+      Only {{ inception_free_mb }} MB free on / after pulling the images
+      (need {{ min_free_disk_mb }} MB). Use a bigger disk (20 GB recommended)
+      or free space on the server.
+    quiet: true
+  vars:
+    inception_free_mb: "{{ inception_df.stdout_lines[-1] | regex_replace('[^0-9]', '') }}"
+
 - name: Start the stack
   ansible.builtin.command:
     cmd: docker compose up -d --remove-orphans --wait --wait-timeout 300

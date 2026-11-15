@@ -10,7 +10,7 @@ Para el día de la evaluación, paso a paso: [Evaluacion.md](Evaluacion.md).
 | Sistema | **Ubuntu 24.04 LTS** (x86_64) | Ubuntu 22.04 / 24.04 |
 | vCPU | **2** | 1 |
 | RAM | **4 GB** | 1 GB |
-| Disco | **10 GB** | 10 GB |
+| Disco | **20 GB** | según la imagen (ver abajo) |
 | IPv4 pública | **Sí** | Sí |
 | Acceso | **Clave SSH** (`.pem`) | — |
 
@@ -19,8 +19,11 @@ Consumo real aproximado:
 - **RAM:** ~600 MB en reposo (MariaDB ~150 MB, PHP-FPM ~100 MB, phpMyAdmin ~80 MB,
   Caddy ~30 MB, Docker ~150 MB). Con 1 GB funciona: el playbook crea 1 GB de swap
   solo si la máquina tiene menos de 2 GB.
-- **Disco:** Ubuntu ~2.5 GB + imágenes Docker ~2 GB + swap 1 GB + datos de
-  WordPress/MariaDB (MBs). Unos 6 GB en total.
+- **Disco:** sistema + imágenes Docker (~2.5 GB) + datos (MBs). El sistema
+  depende del proveedor: una imagen mínima son ~2.5 GB, pero la de clouding.io
+  trae snaps y paquetes de escritorio y ocupa ~7 GB, así que 10 GB se quedan
+  cortos. **20 GB** va holgado. El playbook limpia la caché de apt y comprueba
+  que queda espacio antes de arrancar los contenedores.
 
 Más recursos solo gastan créditos.
 
