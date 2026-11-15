@@ -1,10 +1,22 @@
 ---
 # Base system: packages and swap.
 
+# AppStream (software center) metadata is useless on a server and is the index
+# that usually breaks when a mirror is half-synced.
+- name: Disable AppStream metadata downloads
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/99cloud1-no-appstream
+    mode: "0644"
+    content: |
+      // Managed by Ansible (Cloud-1)
+      Acquire::IndexTargets::deb::DEP-11::DefaultEnabled "false";
+      Acquire::IndexTargets::deb::DEP-11-icons::DefaultEnabled "false";
+      Acquire::IndexTargets::deb::DEP-11-icons-small::DefaultEnabled "false";
+      Acquire::IndexTargets::deb::DEP-11-icons-hidpi::DefaultEnabled "false";
+      Acquire::IndexTargets::deb::CNF::DefaultEnabled "false";
+
 - name: Update apt cache
-  ansible.builtin.apt:
-    update_cache: true
-    cache_valid_time: 3600
+  ansible.builtin.include_tasks: apt_update.yml
 
 - name: Install base packages
   ansible.builtin.apt:
@@ -27,7 +39,7 @@
 - name: Create swap file
   when:
     - swap_size_mb | int > 0
-    - ansible_memtotal_mb < 1900
+    - ansible_facts['memtotal_mb'] < 1900
     - common_swap_status.stdout | length == 0
   block:
     - name: Allocate swap file

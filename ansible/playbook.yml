@@ -28,8 +28,10 @@
     - name: Check supported OS
       ansible.builtin.assert:
         that:
-          - ansible_distribution in ['Ubuntu', 'Debian']
-        fail_msg: "Unsupported OS: {{ ansible_distribution }} {{ ansible_distribution_version }}"
+          - ansible_facts['distribution'] in ['Ubuntu', 'Debian']
+        fail_msg: >-
+          Unsupported OS: {{ ansible_facts['distribution'] }}
+          {{ ansible_facts['distribution_version'] }}
         quiet: true
 
   roles:

@@ -1,0 +1,23 @@
+---
+# apt-get update that survives a provider mirror caught mid-sync
+# ("File has unexpected size ... Mirror sync in progress?"): it retries, and if
+# some index still fails it goes on with the ones that downloaded. The tasks
+# that install packages fail later only if a package is really missing.
+
+- name: Update apt cache
+  ansible.builtin.shell: |
+    for i in 1 2 3; do
+      apt-get update -q && exit 0
+      sleep 10
+    done
+    exit 1
+  register: common_apt_update
+  changed_when: false
+  failed_when: false
+
+- name: Warn about apt mirror errors
+  ansible.builtin.debug:
+    msg: >-
+      apt-get update reported errors (provider mirror syncing?).
+      Continuing with the package indexes that did download.
+  when: common_apt_update.rc != 0
