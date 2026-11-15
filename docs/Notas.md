@@ -3,25 +3,29 @@
 ## Puesta en marcha (desde tu máquina)
 
 ```bash
-# 1. Ansible y colecciones
-sudo apt install -y pipx && pipx install --include-deps ansible
-cd ansible
-ansible-galaxy collection install -r requirements.yml
-
-# 2. Inventario: IP y subdominio de cada servidor
-vim inventory.ini
-
-# 3. Secretos
-cp vault/secrets.example.yml vault/secrets.yml
-vim vault/secrets.yml
-ansible-vault encrypt vault/secrets.yml
-
-# 4. Desplegar
-ansible all -m ping
-ansible-playbook playbook.yml --ask-vault-pass
+./deploy.sh
 ```
 
-Re-ejecutar el playbook es seguro: la segunda vez debe salir `changed=0`.
+Se ejecuta en tu máquina (nodo de control de Ansible), no en el servidor:
+
+1. Instala Ansible en un virtualenv local (`.venv/`), sin tocar el sistema.
+   Solo necesita `python3` y `python3-venv`.
+2. Si el inventario no tiene servidores, pide IP, subdominio y usuario SSH.
+3. Si no existe `ansible/vault/secrets.yml`, pide los secretos (las contraseñas
+   de la BD vacías se generan aleatorias), lo crea y lo cifra con `ansible-vault`.
+4. Pide la contraseña del vault y ejecuta el playbook. Este entra por SSH,
+   instala Python si falta, Docker, el firewall y levanta el stack.
+
+| Comando | Qué hace |
+|---|---|
+| `./deploy.sh` | despliega en todos los servidores |
+| `./deploy.sh --add-host` | añade un servidor y despliega |
+| `./deploy.sh --new-secrets` | vuelve a pedir los secretos |
+| `./deploy.sh --edit-secrets` | edita los secretos cifrados |
+| `./deploy.sh --limit server2` | cualquier otra opción va a `ansible-playbook` |
+| `./deploy.sh --check --diff` | simulación sin cambios |
+
+Re-ejecutarlo es seguro: la segunda vez debe salir `changed=0`.
 
 ## Arquitectura
 
@@ -62,7 +66,7 @@ Re-ejecutar el playbook es seguro: la segunda vez debe salir `changed=0`.
 
 | Rol | Qué hace |
 |---|---|
-| `common` | paquetes base, swap |
+| `common` | paquetes base, swap (solo si RAM < 2 GB) |
 | `firewall` | `ufw`: deny entrante salvo 22/80/443 |
 | `docker` | Docker Engine + Compose desde el repo oficial, arranque en boot |
 | `inception` | plantillas en `/opt/cloud1`, `docker compose up --wait`, bootstrap WP |
@@ -97,8 +101,8 @@ ufw status verbose
 Prueba de persistencia: sube una imagen y escribe un post, reinicia el
 servidor y comprueba que siguen ahí.
 
-Prueba de portabilidad: crea un VPS nuevo, añádelo al inventario y ejecuta el
-playbook con `--limit server2`.
+Prueba de portabilidad: crea un VPS nuevo y ejecuta
+`./deploy.sh --add-host --limit server2`.
 
 ## Cuidado
 

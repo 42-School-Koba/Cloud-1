@@ -45,17 +45,14 @@ per process, and `Caddy` as the reverse proxy.
 
 1. Create a cloud server with `Ubuntu 22.04` and add your `SSH` public key
 2. Point your `domain` DNS to the cloud server public IP so `Caddy` can issue `TLS` certs
-3. Set each server IP and `domain` in `ansible/inventory.ini`
-4. Create the secrets file and encrypt it with `ansible-vault`
-5. Run the playbook from your machine
+3. Run the deploy script from your machine
 
 ```bash
-cd ansible
-ansible-galaxy collection install -r requirements.yml
-cp vault/secrets.example.yml vault/secrets.yml   # fill it in
-ansible-vault encrypt vault/secrets.yml
-ansible-playbook playbook.yml --ask-vault-pass
+./deploy.sh
 ```
+
+The script installs `Ansible` in a local virtualenv, asks for the server (IP, domain)
+and the secrets, stores them in an encrypted `ansible-vault` file and runs the playbook.
 
 - WordPress: `https://<domain>/`
 - phpMyAdmin: `https://<domain>/phpmyadmin/`

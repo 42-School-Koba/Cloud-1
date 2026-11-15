@@ -4,18 +4,26 @@ Guía para crear el servidor y el subdominio donde se despliega `Cloud-1`.
 
 ## 1. Crear el servidor
 
-| Opción | Valor recomendado | Mínimo |
-|---|---|---|
-| Sistema | **Ubuntu 22.04 LTS** (x86_64) | Ubuntu 22.04 / Debian 12 |
-| vCPU | **2** | 1 |
-| RAM | **2 GB** | 1 GB (el playbook añade 2 GB de swap) |
-| Disco | **20-40 GB SSD** | 15 GB |
-| IPv4 pública | **Sí** | Sí |
-| Acceso | **Clave SSH** (usuario `root`) | — |
+Coge **el plan más pequeño** del proveedor que cumpla esto:
 
-El stack consume unos ~600 MB de RAM en reposo (MariaDB ~150 MB, PHP-FPM ~100 MB,
-phpMyAdmin/Apache ~80 MB, Caddy ~30 MB, Docker ~150 MB). Con 1 GB funciona gracias
-al swap, pero 2 GB va holgado. Más recursos solo gastan créditos.
+| Opción | Valor |
+|---|---|
+| Sistema | **Ubuntu 22.04 LTS** (x86_64) |
+| vCPU | **1** (2 si el plan barato ya los trae) |
+| RAM | **1-2 GB** |
+| Disco | **10 GB** basta (vale el mínimo del plan, suelen ser 20-25 GB) |
+| IPv4 pública | **Sí** |
+| Acceso | **Clave SSH** (usuario `root`) |
+
+Consumo real aproximado:
+
+- **RAM:** ~600 MB en reposo (MariaDB ~150 MB, PHP-FPM ~100 MB, phpMyAdmin ~80 MB,
+  Caddy ~30 MB, Docker ~150 MB). Con 1 GB funciona: el playbook crea 1 GB de swap
+  solo si la máquina tiene menos de 2 GB.
+- **Disco:** Ubuntu ~2.5 GB + imágenes Docker ~2 GB + swap 1 GB + datos de
+  WordPress/MariaDB (MBs). Unos 6 GB en total.
+
+Más recursos solo gastan créditos.
 
 Al crearlo:
 
@@ -31,8 +39,8 @@ Al crearlo:
    ```bash
    ssh root@<IP>
    ```
-   Si la imagen usa otro usuario (`ubuntu` en AWS), pon `ansible_user=ubuntu`
-   en el inventario: el playbook usa `become` (sudo).
+   Si la imagen usa otro usuario (`ubuntu` en AWS), indícalo cuando
+   `./deploy.sh` pregunte el usuario SSH: el playbook usa `become` (sudo).
 
 > Recuerda apagar/borrar el servidor cuando no lo uses: se paga mientras exista.
 
@@ -60,7 +68,8 @@ sirve en `https://<IP>` con un certificado autofirmado (aviso en el navegador).
 
 ## 3. Varios servidores
 
-Cada servidor es una línea en `ansible/inventory.ini` con su propio subdominio:
+`./deploy.sh --add-host` añade un servidor al inventario (`ansible/inventory.ini`),
+cada uno con su propio subdominio:
 
 ```ini
 [cloud1]
