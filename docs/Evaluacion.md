@@ -58,7 +58,7 @@ Responde:
    (debe ser la de la máquina; si no resuelve aún, espera a que propague el DNS).
 2. Si pusiste una IP: el subdominio
 3. Usuario SSH (`root` / `ubuntu`)
-4. Clave: ruta al `.pem` o `p` para pegarla
+4. Clave: **pégala tal cual** (desde `-----BEGIN` hasta `-----END ... KEY-----`) o escribe la ruta al `.pem`
 5. Secretos (solo la primera vez):
    - **Usuario por defecto** (p. ej. `alex`) y **contraseña por defecto**
      (mín. 8 caracteres, dos veces)

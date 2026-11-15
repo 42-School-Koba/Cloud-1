@@ -95,26 +95,51 @@ has_hosts() {
 		| grep -vE '^\s*(#|\[|$)' | grep -vq "$PLACEHOLDER_IP"
 }
 
+# Rebuild a pasted PEM key: header, base64 body in 64-char lines, footer.
+# Fixes keys pasted in a single line or with spaces/blank lines.
+normalize_pem() {
+	python3 -I - "$1" <<'PY'
+import re, sys
+path = sys.argv[1]
+text = open(path).read()
+m = re.search(r"(-----BEGIN [A-Z ]*PRIVATE KEY-----)(.*?)(-----END [A-Z ]*PRIVATE KEY-----)", text, re.S)
+if m:
+    body = re.sub(r"[^A-Za-z0-9+/=]", "", m.group(2))
+    lines = [body[i:i + 64] for i in range(0, len(body), 64)]
+    open(path, "w").write("\n".join([m.group(1), *lines, m.group(3)]) + "\n")
+PY
+}
+
 # ask_ssh_key DEST: copy or paste a private key (.pem) into DEST (mode 600).
 # Returns 1 when the user wants the default key from ~/.ssh.
 ask_ssh_key() {
 	local dest="$1" src line
 	echo "  SSH private key (.pem):"
-	echo "    - path to the file (e.g. ~/Downloads/cloud1.pem)"
-	echo "    - p = paste it here"
+	echo "    - paste the key here (-----BEGIN ... -----END ... KEY-----)"
+	echo "    - or the path to the file (e.g. ~/Downloads/cloud1.pem)"
 	echo "    - empty = use your default key in ~/.ssh"
 	read -rp "  Key: " src
+	src="${src%$'\r'}"
 	[ -z "$src" ] && return 1
 
 	mkdir -p "$(dirname "$dest")"
 	( umask 077; : > "$dest" )
-	if [ "$src" = "p" ]; then
-		echo "  Paste the key (from -----BEGIN to -----END ... KEY-----):"
-		while IFS= read -rs line; do
-			line="${line%$'\r'}"
-			printf '%s\n' "$line" >> "$dest"
-			[[ "$line" == -----END*KEY----- ]] && break
-		done
+	if [ "$src" = "p" ] || [[ "$src" == -----BEGIN* ]]; then
+		# Pasted key: the first line may already be in $src
+		if [ "$src" = "p" ]; then
+			echo "  Paste the key (from -----BEGIN to -----END ... KEY-----):"
+		else
+			printf '%s\n' "$src" >> "$dest"
+		fi
+		# Read until the END line (unless everything came in a single line)
+		if [[ "$src" != *-----END*KEY----- ]]; then
+			while IFS= read -rs line; do
+				line="${line%$'\r'}"
+				printf '%s\n' "$line" >> "$dest"
+				[[ "$line" == *-----END*KEY----- ]] && break
+			done
+		fi
+		normalize_pem "$dest"
 		echo "  (key received)"
 	else
 		src="${src/#\~/$HOME}"
