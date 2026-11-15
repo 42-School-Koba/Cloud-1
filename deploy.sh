@@ -128,6 +128,33 @@ bad() { printf "  ${RED}x${NC} %s, try again\n" "$*"; }
 IP_RE='^[0-9]{1,3}(\.[0-9]{1,3}){3}$'
 DOMAIN_RE='^([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$'
 
+# resolve_ip NAME: IPv4 of NAME. With dig it asks the domain's authoritative
+# DNS (e.g. Namecheap's), which has the current value; public resolvers may
+# keep returning an old IP for up to the TTL after a change.
+# Sets RESOLVED_IP and RESOLVED_FROM (where the answer came from).
+RESOLVED_IP=""; RESOLVED_FROM=""
+resolve_ip() {
+	local name="$1" zone ns="" ip=""
+	if command -v dig >/dev/null; then
+		zone="$name"
+		while [[ "$zone" == *.* ]]; do
+			ns="$(dig +short +time=3 +tries=1 NS "$zone" 2>/dev/null | head -1 || true)"
+			[ -n "$ns" ] && break
+			zone="${zone#*.}"
+		done
+		if [ -n "$ns" ]; then
+			ip="$(dig +short +time=3 +tries=1 @"$ns" "$name" A 2>/dev/null \
+				| grep -E "$IP_RE" | tail -1 || true)"
+		fi
+		if [ -n "$ip" ]; then
+			RESOLVED_IP="$ip"; RESOLVED_FROM="authoritative DNS ${ns%.}"
+			return
+		fi
+	fi
+	RESOLVED_IP="$(getent ahostsv4 "$name" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
+	RESOLVED_FROM="system DNS, may be an old cached value"
+}
+
 # ask_ssh_key DEST: copy or paste a private key (.pem) into DEST (mode 600).
 # Returns 1 when the user wants the default key from ~/.ssh.
 ask_ssh_key() {
@@ -194,9 +221,10 @@ add_host() {
 			# A domain: it is the site domain. For SSH we store the IP, because
 			# right after a DNS change resolvers may still return the old one.
 			domain="$ip"
-			resolved="$(getent ahostsv4 "$domain" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
+			resolve_ip "$domain"
+			resolved="$RESOLVED_IP"
 			if [ -n "$resolved" ]; then
-				info "$domain -> $resolved (DNS, may be an old cached value)"
+				info "$domain -> $resolved ($RESOLVED_FROM)"
 			else
 				warn "$domain does not resolve yet (DNS not propagated?)"
 			fi
