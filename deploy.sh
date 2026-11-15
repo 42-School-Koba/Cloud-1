@@ -303,7 +303,7 @@ reset_all() {
 
 # -------------------------------------------------------------- 3. Secrets
 VAULT_PASS_FILE=""
-cleanup() { [ -n "$VAULT_PASS_FILE" ] && rm -f "$VAULT_PASS_FILE"; }
+cleanup() { if [ -n "$VAULT_PASS_FILE" ]; then rm -f "$VAULT_PASS_FILE"; fi; }
 trap cleanup EXIT
 
 # ask_vault_password CONFIRM(0/1) [DEFAULT]
