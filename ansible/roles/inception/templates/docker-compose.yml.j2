@@ -22,6 +22,7 @@ services:
       - "443:443"
     volumes:
       - ./caddy:/etc/caddy:ro
+      - ./inception:/srv/inception:ro       # static site (app/inception)
       - wp-data:/var/www/html:ro
       - caddy-data:/data
       - caddy-config:/config

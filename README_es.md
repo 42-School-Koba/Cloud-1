@@ -56,6 +56,7 @@ y los secretos, los guarda cifrados con `ansible-vault` y ejecuta el playbook.
 
 - WordPress: `https://<dominio>/`
 - phpMyAdmin: `https://<dominio>/phpmyadmin/`
+- Pagina del proyecto: `https://<dominio>/inception/` (web estatica en `app/inception`)
 
 Mas detalles en [docs/Evaluacion.md](docs/Evaluacion.md) (pasos para la evaluacion), [docs/VPS.md](docs/VPS.md) (servidor y DNS) y [docs/Notas.md](docs/Notas.md) (arquitectura y comprobaciones de evaluacion).
 

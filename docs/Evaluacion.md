@@ -90,6 +90,8 @@ curl -I http://cloud1.tudominio.com
 - `https://cloud1.tudominio.com` → WordPress
 - `https://cloud1.tudominio.com/wp-admin/` → login admin
 - `https://cloud1.tudominio.com/phpmyadmin/` → login con usuario/clave de la BD
+- `https://cloud1.tudominio.com/inception/` → página del proyecto (enrutado por
+  URL: cada ruta va a un servicio distinto)
 
 ```bash
 # Solo 22, 80 y 443 abiertos; MariaDB inaccesible desde fuera

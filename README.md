@@ -56,6 +56,7 @@ and the secrets, stores them in an encrypted `ansible-vault` file and runs the p
 
 - WordPress: `https://<domain>/`
 - phpMyAdmin: `https://<domain>/phpmyadmin/`
+- Project page: `https://<domain>/inception/` (static site in `app/inception`)
 
 See [docs/Evaluacion.md](docs/Evaluacion.md) (evaluation day checklist), [docs/VPS.md](docs/VPS.md) (server and DNS setup) and [docs/Notas.md](docs/Notas.md) (architecture and evaluation checks).
 

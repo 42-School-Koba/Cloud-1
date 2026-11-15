@@ -1,0 +1,295 @@
+<!DOCTYPE HTML>
+<html>
+	<head>
+		<title>Cloud-1</title>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+		<link rel="icon" href="favicon.ico" />
+		<link rel="stylesheet" href="assets/css/main.css" />
+		<noscript><link rel="stylesheet" href="assets/css/noscript.css" /></noscript>
+		<script>
+			const translations = {
+				en: {
+					navOverview: "Overview",
+					introText1: "Cloud-1 is a 42 project that takes Inception to the cloud: the same WordPress stack, deployed on a real server and fully automated.",
+					introText2: "A single command provisions a fresh Ubuntu server over SSH with Ansible: firewall, Docker, one container per process, HTTPS with Let's Encrypt and a ready-to-use WordPress.",
+					learnMore: "Learn more",
+
+					wordpressText1: "The website itself: a WordPress running on PHP-FPM, with its data stored in MariaDB.",
+					wordpressText2: "Posts, images and user accounts live in Docker volumes, so they survive container restarts and server reboots.",
+					gotoWordpress: "Go to WordPress",
+					wordpressAdminTitle: "WordPress - Administrator",
+					wordpressAdminText1: "Manage the site from the administrator dashboard.",
+					wordpressAdminText2: "The admin and a second (author) user are created automatically during the deployment with WP-CLI.",
+					gotoDashboard: "Go to Dashboard",
+
+					phpmyadminText1: "Manage the WordPress database from the browser.",
+					phpmyadminText2: "MariaDB is never exposed to the internet: phpMyAdmin reaches it through an internal Docker network and is published only behind Caddy, over HTTPS.",
+					gotoPhpmyadmin: "Go to phpMyAdmin",
+
+					ansibleTitle: "Automated deployment",
+					ansibleText1: "Everything is described as code with Ansible roles: common, firewall, docker and inception.",
+					ansibleText2: "The playbook only needs SSH and Python on the server, runs on several servers in parallel and is idempotent: running it again changes nothing.",
+					gotoOverview: "How it works",
+
+					overviewTitle: "Project Overview",
+					overviewIntro: "Cloud-1 deploys an Inception-like infrastructure on a cloud instance. Each service runs in its own container (1 process = 1 container), built from official images and orchestrated with docker compose.",
+					caddyTitle: "Caddy (reverse proxy and HTTPS):",
+					caddyText: "The only container that publishes ports (80 and 443). It obtains and renews Let's Encrypt certificates, redirects HTTP to HTTPS and routes each URL to the right service: / to WordPress, /phpmyadmin/ to phpMyAdmin and /inception/ to this page.",
+					wpTitle: "WordPress (PHP-FPM):",
+					wpText: "Runs WordPress through FastCGI. Its files are in a volume shared with Caddy, which serves the static files directly.",
+					dbTitle: "MariaDB:",
+					dbText: "Stores the WordPress content. It lives on an internal network with no route to or from the internet, so the database cannot be reached from outside.",
+					pmaTitle: "phpMyAdmin:",
+					pmaText: "Web administration of the database, available at /phpmyadmin/ behind Caddy.",
+					staticTitle: "This page:",
+					staticText: "A static site, served by Caddy at /inception/, describing the project. Available in English and Spanish.",
+
+					securityTitle: "Security and Automation",
+					portsTitle: "Open ports:",
+					portsText: "A UFW firewall blocks every incoming connection except:",
+					port22: " SSH, used by Ansible.",
+					port80: " HTTP, only redirects to HTTPS (and Let's Encrypt validation).",
+					port443: " HTTPS, the website and phpMyAdmin.",
+					secretsTitle: "Secrets:",
+					secretsText: "Passwords are kept in an encrypted Ansible Vault, never in the repository. On the server they are written to an .env file readable only by root.",
+					persistTitle: "Persistence and reboots:",
+					persistText: "Docker starts on boot and every container restarts automatically, so the site comes back on its own after a reboot with all its data.",
+					parallelTitle: "Several servers:",
+					parallelText: "Each server is a line in the Ansible inventory with its own domain; the playbook deploys all of them in parallel."
+				},
+				es: {
+					navOverview: "Resumen",
+					introText1: "Cloud-1 es un proyecto de 42 que lleva Inception a la nube: el mismo stack de WordPress, desplegado en un servidor real y totalmente automatizado.",
+					introText2: "Un solo comando prepara un servidor Ubuntu limpio por SSH con Ansible: firewall, Docker, un contenedor por proceso, HTTPS con Let's Encrypt y un WordPress listo para usar.",
+					learnMore: "Saber más",
+
+					wordpressText1: "La web en sí: un WordPress que se ejecuta con PHP-FPM y guarda sus datos en MariaDB.",
+					wordpressText2: "Los posts, las imágenes y las cuentas de usuario viven en volúmenes de Docker, así que sobreviven a reinicios de los contenedores y del servidor.",
+					gotoWordpress: "Ir a WordPress",
+					wordpressAdminTitle: "WordPress - Administrador",
+					wordpressAdminText1: "Administra el sitio desde el panel de administración.",
+					wordpressAdminText2: "El administrador y un segundo usuario (autor) se crean automáticamente durante el despliegue con WP-CLI.",
+					gotoDashboard: "Ir al Dashboard",
+
+					phpmyadminText1: "Gestiona la base de datos de WordPress desde el navegador.",
+					phpmyadminText2: "MariaDB nunca se expone a internet: phpMyAdmin llega a ella por una red interna de Docker y solo se publica detrás de Caddy, por HTTPS.",
+					gotoPhpmyadmin: "Ir a phpMyAdmin",
+
+					ansibleTitle: "Despliegue automatizado",
+					ansibleText1: "Todo está descrito como código con roles de Ansible: common, firewall, docker e inception.",
+					ansibleText2: "El playbook solo necesita SSH y Python en el servidor, se ejecuta en varios servidores en paralelo y es idempotente: volver a lanzarlo no cambia nada.",
+					gotoOverview: "Cómo funciona",
+
+					overviewTitle: "Resumen del Proyecto",
+					overviewIntro: "Cloud-1 despliega una infraestructura tipo Inception en una instancia en la nube. Cada servicio corre en su propio contenedor (1 proceso = 1 contenedor), con imágenes oficiales y orquestado con docker compose.",
+					caddyTitle: "Caddy (proxy inverso y HTTPS):",
+					caddyText: "El único contenedor que publica puertos (80 y 443). Obtiene y renueva los certificados de Let's Encrypt, redirige HTTP a HTTPS y envía cada URL al servicio correcto: / a WordPress, /phpmyadmin/ a phpMyAdmin e /inception/ a esta página.",
+					wpTitle: "WordPress (PHP-FPM):",
+					wpText: "Ejecuta WordPress mediante FastCGI. Sus ficheros están en un volumen compartido con Caddy, que sirve directamente los estáticos.",
+					dbTitle: "MariaDB:",
+					dbText: "Guarda el contenido de WordPress. Está en una red interna sin ruta hacia o desde internet, así que la base de datos no es accesible desde fuera.",
+					pmaTitle: "phpMyAdmin:",
+					pmaText: "Administración web de la base de datos, disponible en /phpmyadmin/ detrás de Caddy.",
+					staticTitle: "Esta página:",
+					staticText: "Un sitio estático, servido por Caddy en /inception/, que describe el proyecto. Disponible en español e inglés.",
+
+					securityTitle: "Seguridad y Automatización",
+					portsTitle: "Puertos abiertos:",
+					portsText: "Un firewall UFW bloquea toda conexión entrante salvo:",
+					port22: " SSH, usado por Ansible.",
+					port80: " HTTP, solo redirige a HTTPS (y validación de Let's Encrypt).",
+					port443: " HTTPS, la web y phpMyAdmin.",
+					secretsTitle: "Secretos:",
+					secretsText: "Las contraseñas se guardan en un Ansible Vault cifrado, nunca en el repositorio. En el servidor se escriben en un fichero .env que solo puede leer root.",
+					persistTitle: "Persistencia y reinicios:",
+					persistText: "Docker arranca con el sistema y todos los contenedores se reinician solos, así que tras un reinicio la web vuelve sola con todos sus datos.",
+					parallelTitle: "Varios servidores:",
+					parallelText: "Cada servidor es una línea del inventario de Ansible con su propio dominio; el playbook los despliega todos en paralelo."
+				}
+			};
+
+			function setLanguage(lang) {
+				document.documentElement.lang = lang;
+				document.querySelectorAll("[data-i18n]").forEach(function (el) {
+					const text = translations[lang][el.dataset.i18n];
+					if (text !== undefined) el.textContent = text;
+				});
+			}
+		</script>
+	</head>
+	<body class="is-preload" onload="setLanguage('en')">
+
+		<!-- Language Selector -->
+		<div class="language-switcher">
+			<img src="images/en.png" alt="English" class="flag-icon" onclick="setLanguage('en')" />
+			<img src="images/es.png" alt="Español" class="flag-icon" onclick="setLanguage('es')" />
+		</div>
+
+		<div class="logo">
+			<img src="images/logo.gif" alt="Logo" class="logo-icon" />
+		</div>
+
+		<!-- Sidebar -->
+		<section id="sidebar">
+			<div class="inner">
+				<nav>
+					<ul>
+						<li><a href="#intro">Cloud-1</a></li>
+						<li><a href="#one">WordPress</a></li>
+						<li><a href="#two">phpMyAdmin</a></li>
+						<li><a href="#three">Ansible</a></li>
+						<li><a href="#four" data-i18n="navOverview"></a></li>
+					</ul>
+				</nav>
+			</div>
+		</section>
+
+		<!-- Wrapper -->
+		<div id="wrapper">
+
+			<!-- Intro -->
+			<section id="intro" class="wrapper style1 fullscreen fade-up">
+				<div class="inner">
+					<h1>Cloud-1</h1>
+					<p data-i18n="introText1"></p>
+					<p data-i18n="introText2"></p>
+					<ul class="actions">
+						<li><a href="#four" class="button scrolly" data-i18n="learnMore"></a></li>
+					</ul>
+				</div>
+			</section>
+
+			<!-- WordPress -->
+			<section id="one" class="wrapper style4 spotlights">
+				<section>
+					<a href="/" target="_blank" class="image"><img src="images/wordpress.png" alt="" data-position="center center" /></a>
+					<div class="content">
+						<div class="inner">
+							<h2>WordPress</h2>
+							<p data-i18n="wordpressText1"></p>
+							<p data-i18n="wordpressText2"></p>
+							<ul class="actions">
+								<li><a href="/" class="button" target="_blank" data-i18n="gotoWordpress"></a></li>
+							</ul>
+						</div>
+					</div>
+				</section>
+				<section>
+					<a href="/wp-admin/" target="_blank" class="image"><img src="images/admin.jpg" alt="" data-position="top center" /></a>
+					<div class="content">
+						<div class="inner">
+							<h2 data-i18n="wordpressAdminTitle"></h2>
+							<p data-i18n="wordpressAdminText1"></p>
+							<p data-i18n="wordpressAdminText2"></p>
+							<ul class="actions">
+								<li><a href="/wp-admin/" class="button" target="_blank" data-i18n="gotoDashboard"></a></li>
+							</ul>
+						</div>
+					</div>
+				</section>
+			</section>
+
+			<!-- phpMyAdmin -->
+			<section id="two" class="wrapper style3 spotlights">
+				<section>
+					<a href="/phpmyadmin/" target="_blank" class="image"><img src="images/phpmyadmin.svg" alt="" data-position="center center" /></a>
+					<div class="content">
+						<div class="inner">
+							<h2>phpMyAdmin</h2>
+							<p data-i18n="phpmyadminText1"></p>
+							<p data-i18n="phpmyadminText2"></p>
+							<ul class="actions">
+								<li><a href="/phpmyadmin/" class="button" target="_blank" data-i18n="gotoPhpmyadmin"></a></li>
+							</ul>
+						</div>
+					</div>
+				</section>
+			</section>
+
+			<!-- Ansible -->
+			<section id="three" class="wrapper style2 spotlights">
+				<section>
+					<a href="#four" class="image scrolly"><img src="images/cloud1.jpg" alt="" data-position="center center" /></a>
+					<div class="content">
+						<div class="inner">
+							<h2 data-i18n="ansibleTitle"></h2>
+							<p data-i18n="ansibleText1"></p>
+							<p data-i18n="ansibleText2"></p>
+							<ul class="actions">
+								<li><a href="#four" class="button scrolly" data-i18n="gotoOverview"></a></li>
+							</ul>
+						</div>
+					</div>
+				</section>
+			</section>
+
+			<!-- Overview -->
+			<section id="four" class="wrapper style1 fade-up">
+				<div class="inner">
+					<h2 data-i18n="overviewTitle"></h2>
+					<p data-i18n="overviewIntro"></p>
+
+					<ul>
+						<li><strong data-i18n="caddyTitle"></strong>
+							<p data-i18n="caddyText"></p>
+						</li>
+						<li><strong data-i18n="wpTitle"></strong>
+							<p data-i18n="wpText"></p>
+						</li>
+						<li><strong data-i18n="dbTitle"></strong>
+							<p data-i18n="dbText"></p>
+						</li>
+						<li><strong data-i18n="pmaTitle"></strong>
+							<p data-i18n="pmaText"></p>
+						</li>
+						<li><strong data-i18n="staticTitle"></strong>
+							<p data-i18n="staticText"></p>
+						</li>
+					</ul>
+
+					<h3 data-i18n="securityTitle"></h3>
+
+					<ul>
+						<li><strong data-i18n="portsTitle"></strong>
+							<p data-i18n="portsText"></p>
+							<ul>
+								<li><strong>22:</strong><span data-i18n="port22"></span></li>
+								<li><strong>80:</strong><span data-i18n="port80"></span></li>
+								<li><strong>443:</strong><span data-i18n="port443"></span></li>
+							</ul>
+						</li>
+						<li><strong data-i18n="secretsTitle"></strong>
+							<p data-i18n="secretsText"></p>
+						</li>
+						<li><strong data-i18n="persistTitle"></strong>
+							<p data-i18n="persistText"></p>
+						</li>
+						<li><strong data-i18n="parallelTitle"></strong>
+							<p data-i18n="parallelText"></p>
+						</li>
+					</ul>
+				</div>
+			</section>
+
+		</div>
+
+		<!-- Footer -->
+		<footer id="footer" class="wrapper style1-alt">
+			<div class="inner">
+				<ul class="menu">
+					<li>vzurera-</li><li>42 Málaga</li>
+				</ul>
+			</div>
+		</footer>
+
+		<!-- Scripts -->
+		<script src="assets/js/jquery.min.js"></script>
+		<script src="assets/js/jquery.scrollex.min.js"></script>
+		<script src="assets/js/jquery.scrolly.min.js"></script>
+		<script src="assets/js/browser.min.js"></script>
+		<script src="assets/js/breakpoints.min.js"></script>
+		<script src="assets/js/util.js"></script>
+		<script src="assets/js/main.js"></script>
+	</body>
+</html>

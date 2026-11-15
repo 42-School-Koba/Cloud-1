@@ -25,6 +25,13 @@
 		reverse_proxy phpmyadmin:80
 	}
 
+	# --- Static project page: https://{{ site_address }}/inception/
+	redir /inception /inception/ 308
+	handle_path /inception/* {
+		root * /srv/inception
+		file_server
+	}
+
 	# --- WordPress: everything else
 	handle {
 		root * /var/www/html

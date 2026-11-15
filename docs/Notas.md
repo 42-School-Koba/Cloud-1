@@ -41,7 +41,7 @@ Re-ejecutarlo es seguro: la segunda vez debe salir `changed=0`.
                         │
                    ┌────┴────┐
                    │  Caddy  │  TLS (Let's Encrypt), HTTP→HTTPS
-                   └────┬────┘
+                   └────┬────┘  /inception/* → web estática (app/inception)
            red "web"    │
           ┌─────────────┼──────────────┐
           │ /phpmyadmin/*              │ /*  (php_fastcgi :9000)
@@ -104,6 +104,13 @@ ufw status verbose
 - Web: `https://<dominio>/`
 - Admin: `https://<dominio>/wp-admin/`
 - phpMyAdmin: `https://<dominio>/phpmyadmin/` (usuario/clave de la BD)
+- Página del proyecto: `https://<dominio>/inception/` (estática, EN/ES)
+
+La página `/inception/` es la web estática de Inception adaptada a Cloud-1
+(sin Adminer/Portainer/FTP/Redis). Está en `app/inception/`; Ansible la copia a
+`/opt/cloud1/inception` y Caddy la sirve con `file_server` (no hace falta otro
+contenedor: Caddy ya es el servidor web). Enrutado por URL: `/` → WordPress,
+`/phpmyadmin/` → phpMyAdmin, `/inception/` → estática.
 
 Prueba de persistencia: sube una imagen y escribe un post, reinicia el
 servidor y comprueba que siguen ahí.
