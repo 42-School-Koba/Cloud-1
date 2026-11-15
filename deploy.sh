@@ -95,14 +95,47 @@ has_hosts() {
 		| grep -vE '^\s*(#|\[|$)' | grep -vq "$PLACEHOLDER_IP"
 }
 
+# ask_ssh_key DEST: copy or paste a private key (.pem) into DEST (mode 600).
+# Returns 1 when the user wants the default key from ~/.ssh.
+ask_ssh_key() {
+	local dest="$1" src line
+	echo "  SSH private key (.pem):"
+	echo "    - path to the file (e.g. ~/Downloads/cloud1.pem)"
+	echo "    - p = paste it here"
+	echo "    - empty = use your default key in ~/.ssh"
+	read -rp "  Key: " src
+	[ -z "$src" ] && return 1
+
+	mkdir -p "$(dirname "$dest")"
+	( umask 077; : > "$dest" )
+	if [ "$src" = "p" ]; then
+		echo "  Paste the key (from -----BEGIN to -----END ... KEY-----):"
+		while IFS= read -rs line; do
+			line="${line%$'\r'}"
+			printf '%s\n' "$line" >> "$dest"
+			[[ "$line" == -----END*KEY----- ]] && break
+		done
+		echo "  (key received)"
+	else
+		src="${src/#\~/$HOME}"
+		[ -f "$src" ] || { rm -f "$dest"; die "key file not found: $src"; }
+		tr -d '\r' < "$src" > "$dest"
+	fi
+	chmod 600 "$dest"
+
+	grep -q -- '-----BEGIN .*PRIVATE KEY-----' "$dest" \
+		&& grep -q -- '-----END .*PRIVATE KEY-----' "$dest" \
+		|| { rm -f "$dest"; die "that does not look like a private key"; }
+}
+
 add_host() {
-	local ip domain user n name
+	local ip domain user n name key=""
 	echo
 	info "New server"
 	read -rp "  Public IP: " ip
 	[[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die "invalid IP: $ip"
 	read -rp "  Domain (e.g. cloud1.example.com, empty = use the IP): " domain
-	read -rp "  SSH user [root]: " user
+	read -rp "  SSH user (root, ubuntu on AWS...) [root]: " user
 	user="${user:-root}"
 
 	# Comment out the example host, then pick the first free serverN name
@@ -111,12 +144,25 @@ add_host() {
 	while grep -qE "^server$n " "$INVENTORY"; do n=$((n + 1)); done
 	name="server$n"
 
+	# Keys live in ansible/keys/ (git-ignored); the path is relative to ansible/
+	ask_ssh_key "$ANSIBLE_DIR/keys/$name.pem" && key="keys/$name.pem"
+
 	local line="$name ansible_host=$ip domain=$domain"
 	[ "$user" != "root" ] && line="$line ansible_user=$user"
+	[ -n "$key" ] && line="$line ansible_ssh_private_key_file=$key"
 
 	# Append the new host to [cloud1]
 	sed -i "/^\[cloud1\]/a $line" "$INVENTORY"
 	info "Added: $line"
+
+	# Quick SSH check (only a warning: the server may still be booting)
+	if ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=no \
+		-o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+		${key:+-i "$ANSIBLE_DIR/$key"} "$user@$ip" true 2>/dev/null; then
+		info "SSH to $user@$ip OK"
+	else
+		warn "Cannot SSH to $user@$ip yet (still booting? wrong user/key?)"
+	fi
 }
 
 # -------------------------------------------------------------- 3. Secrets

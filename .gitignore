@@ -19,3 +19,7 @@
 
 # Real secrets never go to git (use ansible/vault/secrets.example.yml)
 ansible/vault/secrets.yml
+
+# SSH keys of the servers (./deploy.sh --add-host)
+ansible/keys/
+*.pem

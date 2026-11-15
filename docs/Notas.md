@@ -12,7 +12,9 @@ Se ejecuta en tu máquina (nodo de control de Ansible), no en el servidor:
    Si no, lo instala en un virtualenv local (`.venv/`) sin sudo: con `uv` si
    existe (no necesita `python3-venv`), si no con `python3 -m venv` + `pip`. La colección `community.general` se instala en
    `~/.ansible/collections` si falta.
-2. Si el inventario no tiene servidores, pide IP, subdominio y usuario SSH.
+2. Si el inventario no tiene servidores, pide IP, subdominio, usuario SSH y la
+   clave privada (ruta a un `.pem` o pegarla; vacío = tu clave de `~/.ssh`).
+   La guarda en `ansible/keys/` (fuera de git) y prueba la conexión SSH.
 3. Si no existe `ansible/vault/secrets.yml`, pide los secretos (las contraseñas
    de la BD vacías se generan aleatorias), lo crea y lo cifra con `ansible-vault`.
 4. Pide la contraseña del vault y ejecuta el playbook. Este entra por SSH,

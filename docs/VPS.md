@@ -28,10 +28,14 @@ Más recursos solo gastan créditos.
 Al crearlo:
 
 1. Elige la imagen `Ubuntu 22.04 LTS`.
-2. Añade tu clave pública SSH (`~/.ssh/id_ed25519.pub`). Si no tienes una:
-   ```bash
-   ssh-keygen -t ed25519
-   ```
+2. Clave SSH, una de dos:
+   - Deja que el proveedor genere un par de claves y descarga el `.pem`.
+     `./deploy.sh` te pedirá la ruta del fichero o que pegues su contenido
+     (se guarda en `ansible/keys/serverN.pem`, fuera de git, con permisos 600).
+   - O añade tu clave pública (`~/.ssh/id_ed25519.pub`) y deja la clave vacía
+     cuando el script la pida. Si no tienes una: `ssh-keygen -t ed25519`.
+
+   Si el proveedor solo da usuario y contraseña: `ssh-copy-id root@<IP>` una vez.
 3. Si el proveedor tiene firewall propio (Security Groups en AWS, Cloud Firewall
    en Hetzner/DigitalOcean...), abre solo **TCP 22, 80 y 443**. El playbook
    configura además `ufw` dentro del servidor.
