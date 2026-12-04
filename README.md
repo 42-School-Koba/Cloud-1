@@ -1,86 +1,69 @@
 <div align="center">
 
-![Ansible](https://img.shields.io/badge/Ansible-Automation-brown?style=for-the-badge)
-![WordPress](https://img.shields.io/badge/WordPress-php--fpm-blue?style=for-the-badge)
-![MariaDB](https://img.shields.io/badge/MariaDB-Database-orange?style=for-the-badge)
+# ☁️ Cloud-1
 
-*Automated Inception deployment on a cloud instance with Ansible and Docker*
+**Inception desplegado en la nube con un solo comando.**
+
+Ansible prepara un servidor Ubuntu desde cero y levanta WordPress con un contenedor por servicio,<br>
+HTTPS automático y solo los puertos 22, 80 y 443 abiertos.
+
+Proyecto de 42 School · Servidor
+
+**Español** · [English](README.en.md)
+
+![Cloud-1](images/Cloud-1.jpg)
 
 </div>
 
-<div align="center">
-	<img src="/images/Cloud-1.jpg">
-</div>
+## Qué hace
 
-# Cloud-1
+- **Provisionado automático** de un Ubuntu 22.04 al que solo se le pide SSH y Python: Docker, cortafuegos y la pila completa.
+- **Un contenedor por servicio**: Caddy (HTTPS y proxy inverso), PHP-FPM con WordPress, MariaDB y phpMyAdmin.
+- **Datos persistentes** de WordPress y MariaDB, que sobreviven a reinicios y redespliegues.
+- **TLS automático** con Caddy en cuanto el DNS del dominio apunta al servidor.
+- **Idempotente**: volver a ejecutarlo es seguro, y WordPress solo se instala si no lo estaba.
+- **Varios servidores** desde el mismo inventario.
 
-[README en Español](README_es.md)
+## Uso
 
-`Cloud-1` is a `42 school` project focused on automated deployment of a `WordPress` stack
-on a remote cloud server. The infrastructure is fully provisioned with `Ansible`, one container
-per process, and `Caddy` as the reverse proxy.
+1. Crea un servidor con Ubuntu 22.04 y tu clave SSH.
+2. Apunta el DNS del dominio a su IP pública.
+3. Desde tu máquina:
 
-- `Caddy` for HTTPS termination and routing
-- `PHP-FPM` for `WordPress` execution
-- `MariaDB` for persistence
-- `phpMyAdmin` for database administration
-
-## Goals
-
-- Fully automated provisioning on a fresh `Ubuntu 22.04` server with `SSH` and `Python`
-- One container per service (Caddy, PHP-FPM, MariaDB, phpMyAdmin)
-- Data persistence for `WordPress` and `MariaDB`
-- `TLS` enabled via `Caddy` once DNS points to the server
-- Only ports `22`, `80`, and `443` open to the public
-- `Idempotent` runs (re-running `Ansible` is safe)
-
-## How it works
-
-- `WordPress` files live in a shared volume between `Caddy` and `PHP-FPM`
-- `Caddy` serves static assets and forwards `PHP` requests to `PHP-FPM`
-- `phpMyAdmin` is routed under a dedicated path
-- `MariaDB` is only reachable on the `Docker` network
-
-## Usage
-
-1. Create a cloud server with `Ubuntu 22.04` and add your `SSH` public key
-2. Point your `domain` DNS to the cloud server public IP so `Caddy` can issue `TLS` certs
-3. Run the deploy script from your machine
-
-```bash
+```sh
 ./deploy.sh
 ```
 
-The script uses the system `Ansible` (or installs it in a local virtualenv), asks for the server (IP, domain)
-and the secrets, stores them in an encrypted `ansible-vault` file and runs the playbook.
+Usa el Ansible del sistema (o lo instala en un entorno local), pide el servidor (IP y dominio) y los secretos, los guarda cifrados con `ansible-vault` y ejecuta el playbook.
 
-- WordPress: `https://<domain>/`
-- phpMyAdmin: `https://<domain>/phpmyadmin/`
-- Project page: `https://<domain>/inception/` (static site in `app/inception`)
+| Orden | Qué hace |
+| --- | --- |
+| `./deploy.sh` | Despliega en todos los servidores del inventario |
+| `./deploy.sh --add-host` | Añade un servidor y despliega |
+| `./deploy.sh --new-secrets` · `--edit-secrets` | Rehace o edita los secretos cifrados |
+| `./deploy.sh --list` · `--remove-host` · `--reset` | Lista, quita un servidor o lo borra todo (solo los ficheros locales) |
 
-See [docs/Evaluacion.md](docs/Evaluacion.md) (evaluation day checklist), [docs/VPS.md](docs/VPS.md) (server and DNS setup) and [docs/Notas.md](docs/Notas.md) (architecture and evaluation checks).
+Una vez desplegado:
 
-## Security notes
+- WordPress: `https://<dominio>/`
+- phpMyAdmin: `https://<dominio>/phpmyadmin/`
+- Página del proyecto: `https://<dominio>/inception/`
 
-- `Firewall` allows only `SSH`, `HTTP`, and `HTTPS` from the internet
-- Database is never exposed publicly
-- Secrets are stored in an encrypted `Ansible` vault
+## Seguridad
 
-## Idempotency
+- Cortafuegos con solo SSH, HTTP y HTTPS abiertos.
+- MariaDB solo se alcanza desde dentro de la red de Docker.
+- Los secretos van en un vault cifrado de Ansible.
 
-- All `Ansible` tasks are repeatable
-- `WordPress` bootstrap only runs when it is not already installed
+## Estructura
 
-## License
+| Carpeta | Contenido |
+| --- | --- |
+| `deploy.sh` | El script que se lanza desde tu máquina |
+| `ansible/` | Playbook, inventario y roles: `common`, `docker`, `firewall`, `inception` |
+| `app/inception/` | La web estática del proyecto |
+| `docs/` | El enunciado, [pasos para la evaluación](docs/Evaluacion.md), [servidor y DNS](docs/VPS.md) y [notas de arquitectura](docs/Notas.md) |
 
-This project is licensed under the WTFPL - [Do What the Fuck You Want to Public License](http://www.wtfpl.net/about/).
+## Licencia
 
----
-
-<div align="center">
-
-**☁️ Developed as part of the 42 School curriculum ☁️**
-
-*"If you can rebuild it, you really own it"*
-
-</div>
+[WTFPL](http://www.wtfpl.net/about/).
